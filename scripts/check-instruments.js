@@ -17,11 +17,11 @@ const script = html.split('<script>')[1].split('</script>')[0].replace(/\ninit\(
 // `const` at the top level of a script does not attach to the context object,
 // so ask the script itself for the bindings under test.
 const exposed = '\n;({ NOTES, NATURAL_NOTES, SCALES, INSTRUMENTS, fingeringFor, concertKeyFor, scaleDisplayName, verifyFingerings, ' +
-  'instrumentNotes, instrumentSelectable, keepsRange, scaleNotesFor, transposedName });';
+  'instrumentNotes, instrumentSelectable, keepsRange, scaleNotesFor, transposedName, keySpelling, scaleNoteNames });';
 const ctx = { console, localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} } };
 vm.createContext(ctx);
 const { NOTES, NATURAL_NOTES, SCALES, INSTRUMENTS, fingeringFor, concertKeyFor, scaleDisplayName, verifyFingerings,
-  instrumentNotes, instrumentSelectable, keepsRange, scaleNotesFor, transposedName } = vm.runInContext(script + exposed, ctx);
+  instrumentNotes, instrumentSelectable, keepsRange, scaleNotesFor, transposedName, keySpelling, scaleNoteNames } = vm.runInContext(script + exposed, ctx);
 
 let failures = 0, checks = 0;
 function eq(actual, expected, what) {
@@ -219,11 +219,47 @@ group('every exercise on every horn, on its own page (#72)', () => {
   const bb = SCALES.find(s => s.name === 'Concert Bb (Written F)');
   eq(scaleDisplayName(bb, 'tuba'), 'Concert Eb', 'a concert pitch horn shows no written half');
   eq(scaleDisplayName(bb, 'euphoniumBass'), 'Concert Eb', 'nor the bass clef euphonium');
-  eq(scaleNotesFor(bb, 'tuba').map(n => n.name).join(), 'Eb2,F2,G2,Ab2,Bb2,C3,D3,Eb3', 'the same scale a trumpet plays, on the tuba page');
+  eq(scaleNotesFor(bb, 'tuba').slice(0, 8).map(n => n.name).join(), 'Eb2,F2,G2,Ab2,Bb2,C3,D3,Eb3', 'the same scale a trumpet plays, on the tuba page');
   ['tuba', 'euphoniumBass'].forEach(k => INSTRUMENTS[k].tuningNotes.forEach(tn => {
     eq(fingeringFor(tn.written, k), 'Open', `${k} tunes on an open ${tn.written}`);
     eq(tn.written.slice(0, -1), tn.concert, `${k} ${tn.written} is concert ${tn.concert}`);
   }));
+});
+
+// The twelve major keys of a band book's scale pages (#92): each line is the
+// scale up and down and then the arpeggio, the chips are spelled in the key,
+// and the row behind every chip is still the stored note.
+group('the twelve major keys, as a band book prints them (#92)', () => {
+  // Its own reader, because a chip can say G#, E# or Cb and NOTES has no such row.
+  const midiOf = name => {
+    const m = /^([A-G])([b#]?)(\d)$/.exec(name);
+    return [0, 2, 4, 5, 7, 9, 11]["CDEFGAB".indexOf(m[1])] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0) + 12 * (Number(m[3]) + 1);
+  };
+  const keys = SCALES.filter(s => s.name.startsWith('Concert '));
+  eq(keys.map(s => /Written (\S+)\)/.exec(s.name)[1]).join(), 'F,C,G,D,A,E,B,F#,Db,Ab,Eb,Bb', 'all twelve, in the book order');
+  const major = [0, 2, 4, 5, 7, 9, 11, 12];
+  keys.forEach(s => {
+    const v = s.notes.map(midiOf), up = v.slice(0, 8);
+    eq(up.map(x => x - v[0]).join(), major.join(), `${s.name} is a major scale`);
+    eq(v.slice(8, 15).join(), up.slice(0, 7).reverse().join(), `${s.name} comes back down`);
+    eq(v.slice(15).join(), [0, 2, 4, 7, 4, 2, 0].map(i => up[i]).join(), `${s.name} ends with its arpeggio`);
+    eq(s.notes.length, 22, `${s.name} is the whole line`);
+    Object.keys(INSTRUMENTS).forEach(k => {
+      const rows = scaleNotesFor(s, k), shown = scaleNoteNames(s, k);
+      eq(shown.map(midiOf).join(), rows.map(n => midiOf(n.name)).join(), `${s.name} on ${k}: every chip names the note it plays`);
+      eq(new Set(shown.slice(0, 7).map(n => n[0])).size, 7, `${s.name} on ${k}: one of each letter`);
+    });
+  });
+  const shown = (written, k) => scaleNoteNames(keys.find(s => s.name.endsWith(`(Written ${written})`)), k).slice(0, 8).join();
+  eq(shown('A', 'mellophone'), 'A3,B3,C#4,D4,E4,F#4,G#4,A4', 'written A has a G sharp, not an A flat');
+  eq(shown('F#', 'mellophone'), 'F#3,G#3,A#3,B3,C#4,D#4,E#4,F#4', 'written F sharp has an E sharp');
+  eq(shown('Db', 'mellophone'), 'Db4,Eb4,F4,Gb4,Ab4,Bb4,C5,Db5', 'written D flat is spelled in flats');
+  eq(shown('F#', 'tuba'), 'E1,F#1,G#1,A1,B1,C#2,D#2,E2', 'a tuba reads that line as concert E');
+  eq(shown('Ab', 'tuba'), 'Gb1,Ab1,Bb1,Cb2,Db2,Eb2,F2,Gb2', 'and written A flat as concert G flat, with its C flat');
+  SCALES.filter(s => !s.name.startsWith('Concert ')).forEach(s => {
+    eq(scaleNoteNames(s, 'mellophone').join(), s.notes.join(), `${s.name} is shown as stored`);
+  });
+  eq(keySpelling('G#'), null, 'no key that needs a double sharp');
 });
 
 console.log(`\n${checks - failures}/${checks} checks passed`);

@@ -1148,10 +1148,9 @@ body.sheet-open { overflow: hidden; }
         <input type="file" accept="application/pdf,.pdf" hidden onchange="chartPicked(this)">
       </label>
     </div>
-    <div class="card">
-      <h2>Scales & Exercises</h2>
-      <div class="scale-list" id="scaleList"></div>
-    </div>
+    <!-- The chosen scale sits ABOVE the list (#92). It was under it, which was
+         fine at ten exercises; at twenty-three a tap on a phone changed nothing
+         on screen, because the notes appeared two screens further down. -->
     <div class="card" id="scaleDetail" style="display:none;">
       <h2 id="scaleTitle"></h2>
       <p class="scale-desc" id="scaleDetailDesc"></p>
@@ -1169,6 +1168,10 @@ body.sheet-open { overflow: hidden; }
           <option value="180">Presto</option>
         </select>
       </div>
+    </div>
+    <div class="card">
+      <h2>Scales & Exercises</h2>
+      <div class="scale-list" id="scaleList"></div>
     </div>
   </div>
 
@@ -5142,21 +5145,80 @@ const NATURAL_NOTES = NOTES.filter(n => !n.name.includes('b') || !NOTES.find(m =
 // slurs in here. The description is what makes the name mean something, and it
 // is data rather than UI copy so both products say the same thing (#15).
 const SCALES = [
+  // The twelve major keys in the order a band book prints them (#92), each
+  // the way the page has it: the scale up and down, then the arpeggio
+  // 1 3 5 8 5 3 1. A band test asks for the whole line, and the site used to
+  // hold four of the twelve, going up only.
+  //
+  // Two things about how the notes are STORED, neither of which a student sees:
+  // - Written F is given from F4. A horn book starts it on the F below the
+  //   staff, and a mellophone's lowest note is F#3.
+  // - The names are the ones that survive being moved to a bass horn's page:
+  //   a tuba reads these a tone and two octaves down, and Db or Gb would land
+  //   on Cb or Fb, which NOTES has no row for. So Db is stored as C#, Gb as F#,
+  //   and a sharp key's G#, D# and A# as the flats the table has. The chips
+  //   spell each note in its key again: see `keySpelling`.
   { name: "Concert Bb (Written F)",
     desc: "The first scale every band learns. If you get only one solid before the season starts, make it this one.",
-    notes: ["F4","G4","A4","Bb4","C5","D5","E5","F5"] },
-  { name: "Concert Eb (Written Bb)",
-    desc: "The other one you get asked for constantly. Warm up with it until the fingerings stop needing thought.",
-    notes: ["Bb3","C4","D4","Eb4","F4","G4","A4","Bb4"] },
+    notes: ["F4","G4","A4","Bb4","C5","D5","E5","F5","E5","D5","C5","Bb4","A4","G4","F4","F4","A4","C5","F5","C5","A4","F4"] },
   { name: "Concert F (Written C)",
     desc: "No sharps or flats in your part, so you can listen to your sound instead of thinking about your fingers.",
-    notes: ["C4","D4","E4","F4","G4","A4","B4","C5"] },
+    notes: ["C4","D4","E4","F4","G4","A4","B4","C5","B4","A4","G4","F4","E4","D4","C4","C4","E4","G4","C5","G4","E4","C4"] },
+  { name: "Concert C (Written G)",
+    desc: "One sharp. It starts down low, so keep the air moving and the bottom notes full.",
+    notes: ["G3","A3","B3","C4","D4","E4","F#4","G4","F#4","E4","D4","C4","B3","A3","G3","G3","B3","D4","G4","D4","B3","G3"] },
+  { name: "Concert G (Written D)",
+    desc: "Two sharps. It sits in the middle of your horn, where your sound is best, so listen to it.",
+    notes: ["D4","E4","F#4","G4","A4","B4","C#5","D5","C#5","B4","A4","G4","F#4","E4","D4","D4","F#4","A4","D5","A4","F#4","D4"] },
+  { name: "Concert D (Written A)",
+    desc: "Three sharps. This is where the fingerings stop being the easy ones, so take it slowly at first.",
+    notes: ["A3","B3","C#4","D4","E4","F#4","Ab4","A4","Ab4","F#4","E4","D4","C#4","B3","A3","A3","C#4","E4","A4","E4","C#4","A3"] },
+  { name: "Concert A (Written E)",
+    desc: "Four sharps. The top half is where people guess. Play it slowly enough that you never have to.",
+    notes: ["E4","F#4","Ab4","A4","B4","C#5","Eb5","E5","Eb5","C#5","B4","A4","Ab4","F#4","E4","E4","Ab4","B4","E5","B4","Ab4","E4"] },
+  { name: "Concert E (Written B)",
+    desc: "Five sharps, so nearly every note is one. Slow and right beats fast and wrong.",
+    notes: ["B3","C#4","Eb4","E4","F#4","Ab4","Bb4","B4","Bb4","Ab4","F#4","E4","Eb4","C#4","B3","B3","Eb4","F#4","B4","F#4","Eb4","B3"] },
+  { name: "Concert B (Written F#)",
+    desc: "Six sharps. Band books print it twice, once with sharps and once with flats: the same notes, the same fingers, two names.",
+    notes: ["F#3","Ab3","Bb3","B3","C#4","Eb4","F4","F#4","F4","Eb4","C#4","B3","Bb3","Ab3","F#3","F#3","Bb3","C#4","F#4","C#4","Bb3","F#3"] },
+  { name: "Concert Gb (Written Db)",
+    desc: "Five flats. Only two notes in it are plain, so read the key signature before you start.",
+    notes: ["C#4","Eb4","F4","F#4","Ab4","Bb4","C5","C#5","C5","Bb4","Ab4","F#4","F4","Eb4","C#4","C#4","F4","Ab4","C#5","Ab4","F4","C#4"] },
+  { name: "Concert Db (Written Ab)",
+    desc: "Four flats, and it starts low. Take a real breath and keep the bottom notes from going fuzzy.",
+    notes: ["Ab3","Bb3","C4","C#4","Eb4","F4","G4","Ab4","G4","F4","Eb4","C#4","C4","Bb3","Ab3","Ab3","C4","Eb4","Ab4","Eb4","C4","Ab3"] },
   { name: "Concert Ab (Written Eb)",
     desc: "Marching shows live in the flat keys and this is the one that catches people out. Know it cold.",
-    notes: ["Eb4","F4","G4","Ab4","Bb4","C5","D5","Eb5"] },
+    notes: ["Eb4","F4","G4","Ab4","Bb4","C5","D5","Eb5","D5","C5","Bb4","Ab4","G4","F4","Eb4","Eb4","G4","Bb4","Eb5","Bb4","G4","Eb4"] },
+  { name: "Concert Eb (Written Bb)",
+    desc: "The other one you get asked for constantly. Warm up with it until the fingerings stop needing thought.",
+    notes: ["Bb3","C4","D4","Eb4","F4","G4","A4","Bb4","A4","G4","F4","Eb4","D4","C4","Bb3","Bb3","D4","F4","Bb4","F4","D4","Bb3"] },
+  // The chromatic lines of the same pages (#92). Up and down, as printed. The
+  // book's own are a two octave one from the C below the staff and a one
+  // octave one from low F; these are the octaves a mellophone has.
   { name: "Chromatic (1 octave)",
     desc: "Every note in order, no skipping. The fastest way to nail down a fingering you keep missing.",
-    notes: ["C4","C#4","D4","Eb4","E4","F4","F#4","G4","Ab4","A4","Bb4","B4","C5"] },
+    notes: ["C4","C#4","D4","Eb4","E4","F4","F#4","G4","Ab4","A4","Bb4","B4","C5","B4","Bb4","A4","Ab4","G4","F#4","F4","E4","Eb4","D4","C#4","C4"] },
+  { name: "Chromatic (1 octave, higher)",
+    desc: "The same climb started a fourth higher, so the top of it is the part of your horn that takes real air.",
+    notes: ["F4","F#4","G4","Ab4","A4","Bb4","B4","C5","C#5","D5","Eb5","E5","F5","E5","Eb5","D5","C#5","C5","B4","Bb4","A4","Ab4","G4","F#4","F4"] },
+  // Four short loops: eight notes up by half steps, then back down from one
+  // note higher, so the last note leads into the first again. The book starts
+  // them on F, G, A and B; the first is an octave up here, for the same reason
+  // as the F scale.
+  { name: "Chromatic Exercise 1",
+    desc: "A short climb by half steps and back down. Loop it until every finger change is as even as the one before it.",
+    notes: ["F4","F#4","G4","Ab4","A4","Bb4","B4","C5","C#5","C5","B4","Bb4","A4","Ab4","G4","F#4"] },
+  { name: "Chromatic Exercise 2",
+    desc: "A short climb by half steps and back down. Loop it until every finger change is as even as the one before it.",
+    notes: ["G3","Ab3","A3","Bb3","B3","C4","C#4","D4","Eb4","D4","C#4","C4","B3","Bb3","A3","Ab3"] },
+  { name: "Chromatic Exercise 3",
+    desc: "A short climb by half steps and back down. Loop it until every finger change is as even as the one before it.",
+    notes: ["A3","Bb3","B3","C4","C#4","D4","Eb4","E4","F4","E4","Eb4","D4","C#4","C4","B3","Bb3"] },
+  { name: "Chromatic Exercise 4",
+    desc: "A short climb by half steps and back down. Loop it until every finger change is as even as the one before it.",
+    notes: ["B3","C4","C#4","D4","Eb4","E4","F4","F#4","G4","F#4","F4","E4","Eb4","D4","C#4","C4"] },
   // `hold` says the exercise is played with ONE valve combination throughout,
   // and it is what the note chips must show. The CHART fingering is a different
   // question: E5 is open on a mellophone and is also the sixth partial of the
@@ -5548,6 +5610,55 @@ function scaleDisplayName(scale, key) {
   return t('Concert %@ (Written %@)', showNote(concert), showNote(m[2]));
 }
 
+// The names a major key gives its seven notes (#92): G# in A major and not Ab,
+// E# in F# major, Cb in Gb major. Keyed by pitch class. Null for a tonic whose
+// scale would need a double sharp or flat.
+function keySpelling(tonic) {
+  const letters = "CDEFGAB", naturals = [0, 2, 4, 5, 7, 9, 11];
+  const m = /^([A-G])([b#]?)$/.exec(tonic || '');
+  if (!m) return null;
+  const first = letters.indexOf(m[1]);
+  const root = naturals[first] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0);
+  const names = {};
+  for (let degree = 0; degree < 7; degree++) {
+    const letter = (first + degree) % 7;
+    const pitch = ((root + naturals[degree]) % 12 + 12) % 12;
+    let bend = pitch - naturals[letter];
+    if (bend > 6) bend -= 12;
+    if (bend < -6) bend += 12;
+    if (bend < -1 || bend > 1) return null;
+    names[pitch] = { letter: letters[letter], bend };
+  }
+  return names;
+}
+
+// What a scale's chips and preview call each note. SCALES stores the names that
+// have a row in NOTES and survive a move to a bass horn's page, so written A
+// major is stored with Ab where the student's page has a G# in the key
+// signature. A key is spelled in its key here, for the horn's own page: a
+// tuba's copy of written F# major is concert E, and is spelled in E. Display
+// only. The row behind the chip is unchanged, so the fingering and the sound
+// are the stored note's, and the staff still draws the table's spelling (#90).
+// Anything that is not a key (the chromatics, the slurs) is shown as stored.
+function scaleNoteNames(scale, key) {
+  const notes = scaleNotesFor(scale, key);
+  const m = /^Concert (\S+) \(Written (\S+)\)$/.exec(scale.name);
+  const written = m ? semitoneValue(m[2] + "4") : null;
+  if (written === null) return notes.map(n => n.name);
+  const shift = INSTRUMENTS[key || instrument].scaleShift[0];
+  const tonic = shift ? FLAT_SPELLINGS[((written + shift) % 12 + 12) % 12] : m[2];
+  const spelling = keySpelling(tonic);
+  if (!spelling) return notes.map(n => n.name);
+  return notes.map(n => {
+    const value = semitoneValue(n.name);
+    const spelled = value === null ? null : spelling[value % 12];
+    if (!spelled) return n.name;
+    // The octave number belongs to the letter: the B under C4 is Cb4.
+    const octave = Math.floor((value - spelled.bend) / 12) - 1;
+    return spelled.letter + (spelled.bend === 1 ? '#' : spelled.bend === -1 ? 'b' : '') + octave;
+  });
+}
+
 // The stored `finger` column is still the mellophone source of truth shared with
 // the iOS app, so the derivation has to agree with it or one of the two is lying
 // to a student. Same assertion ios/scripts/sync-note-data.py makes at generate
@@ -5838,6 +5949,21 @@ const STRINGS = {
    "Check": "Comprobar",
    "Check a note": "Comprobar una nota",
    "Chromatic (1 octave)": "Cromática (1 octava)",
+   "Chromatic (1 octave, higher)": "Cromática (1 octava, más aguda)",
+   "Chromatic Exercise 1": "Ejercicio cromático 1",
+   "Chromatic Exercise 2": "Ejercicio cromático 2",
+   "Chromatic Exercise 3": "Ejercicio cromático 3",
+   "Chromatic Exercise 4": "Ejercicio cromático 4",
+   "One sharp. It starts down low, so keep the air moving and the bottom notes full.": "Un sostenido. Empieza en lo grave, así que no dejes de soplar y mantén llenas las notas de abajo.",
+   "Two sharps. It sits in the middle of your horn, where your sound is best, so listen to it.": "Dos sostenidos. Queda en el centro de tu instrumento, donde mejor suenas, así que escúchate.",
+   "Three sharps. This is where the fingerings stop being the easy ones, so take it slowly at first.": "Tres sostenidos. Aquí las digitaciones dejan de ser las fáciles, así que al principio tócala despacio.",
+   "Four sharps. The top half is where people guess. Play it slowly enough that you never have to.": "Cuatro sostenidos. En la mitad de arriba es donde la gente adivina. Tócala tan despacio que nunca tengas que hacerlo.",
+   "Five sharps, so nearly every note is one. Slow and right beats fast and wrong.": "Cinco sostenidos, así que casi todas las notas llevan uno. Lento y bien vale más que rápido y mal.",
+   "Six sharps. Band books print it twice, once with sharps and once with flats: the same notes, the same fingers, two names.": "Seis sostenidos. Los métodos de banda la traen dos veces, una con sostenidos y otra con bemoles: las mismas notas, los mismos dedos, dos nombres.",
+   "Five flats. Only two notes in it are plain, so read the key signature before you start.": "Cinco bemoles. Solo dos notas quedan naturales, así que lee la armadura antes de empezar.",
+   "Four flats, and it starts low. Take a real breath and keep the bottom notes from going fuzzy.": "Cuatro bemoles, y empieza en lo grave. Respira de verdad y no dejes que las notas de abajo salgan borrosas.",
+   "The same climb started a fourth higher, so the top of it is the part of your horn that takes real air.": "La misma subida empezando una cuarta más arriba, así que su parte alta es la zona del instrumento que pide aire de verdad.",
+   "A short climb by half steps and back down. Loop it until every finger change is as even as the one before it.": "Una subida corta por semitonos y de vuelta. Repítela hasta que cada cambio de dedos salga tan parejo como el anterior.",
    "Clap": "Palmada",
    "Clear Log": "Borrar el registro",
    "Concert %@": "%@ de concierto",
@@ -6112,6 +6238,21 @@ const STRINGS = {
    "Check": "Vérifier",
    "Check a note": "Vérifier une note",
    "Chromatic (1 octave)": "Chromatique (1 octave)",
+   "Chromatic (1 octave, higher)": "Chromatique (1 octave, plus haut)",
+   "Chromatic Exercise 1": "Exercice chromatique 1",
+   "Chromatic Exercise 2": "Exercice chromatique 2",
+   "Chromatic Exercise 3": "Exercice chromatique 3",
+   "Chromatic Exercise 4": "Exercice chromatique 4",
+   "One sharp. It starts down low, so keep the air moving and the bottom notes full.": "Un dièse. Elle commence dans le grave, alors garde l'air en mouvement et les notes du bas bien pleines.",
+   "Two sharps. It sits in the middle of your horn, where your sound is best, so listen to it.": "Deux dièses. Elle se trouve au milieu de ton instrument, là où ton son est le plus beau, alors écoute-le.",
+   "Three sharps. This is where the fingerings stop being the easy ones, so take it slowly at first.": "Trois dièses. C'est ici que les doigtés cessent d'être les plus faciles, alors joue-la lentement au début.",
+   "Four sharps. The top half is where people guess. Play it slowly enough that you never have to.": "Quatre dièses. C'est dans la moitié du haut que l'on devine. Joue-la assez lentement pour ne jamais avoir à le faire.",
+   "Five sharps, so nearly every note is one. Slow and right beats fast and wrong.": "Cinq dièses, donc presque toutes les notes en portent un. Lent et juste vaut mieux que rapide et faux.",
+   "Six sharps. Band books print it twice, once with sharps and once with flats: the same notes, the same fingers, two names.": "Six dièses. Les méthodes d'orchestre l'impriment deux fois, une avec des dièses et une avec des bémols : les mêmes notes, les mêmes doigts, deux noms.",
+   "Five flats. Only two notes in it are plain, so read the key signature before you start.": "Cinq bémols. Seules deux notes restent naturelles, alors lis l'armure avant de commencer.",
+   "Four flats, and it starts low. Take a real breath and keep the bottom notes from going fuzzy.": "Quatre bémols, et elle commence dans le grave. Prends une vraie respiration et ne laisse pas les notes du bas devenir floues.",
+   "The same climb started a fourth higher, so the top of it is the part of your horn that takes real air.": "La même montée commencée une quarte plus haut : son sommet est la partie de ton instrument qui demande vraiment de l'air.",
+   "A short climb by half steps and back down. Loop it until every finger change is as even as the one before it.": "Une courte montée par demi-tons, puis la descente. Reprends-la en boucle jusqu'à ce que chaque changement de doigts soit aussi régulier que le précédent.",
    "Clap": "Clap",
    "Clear Log": "Effacer le journal",
    "Concert %@": "%@ réel",
@@ -9209,10 +9350,15 @@ function buildScaleList() {
       <div>
         <div class="name">${scaleDisplayName(s)}</div>
         <div class="scale-desc">${t(s.desc)}</div>
-        <div class="notes-preview">${scaleNotesFor(s).map(n => showNote(n.name)).join(' ')}</div>
+        <div class="notes-preview">${scaleNoteNames(s).map(name => showNote(name)).join(' ')}</div>
       </div>
     `;
-    item.onclick = () => selectScale(i);
+    // Shown above the list, so bring it to the student: a tap that changes
+    // nothing on screen reads as a tap that did not work (#92).
+    item.onclick = () => {
+      selectScale(i);
+      document.getElementById('scaleDetail').scrollIntoView({ block: 'start', behavior: 'smooth' });
+    };
     container.appendChild(item);
   });
 }
@@ -9230,14 +9376,17 @@ function selectScale(index) {
 
   const container = document.getElementById('scaleNotes');
   container.innerHTML = '';
-  scaleNotesFor(scale).forEach(note => {
+  // The chip says the note the way its key spells it (#92); the fingering and
+  // the sound come from the stored row.
+  const shown = scaleNoteNames(scale);
+  scaleNotesFor(scale).forEach((note, at) => {
     const name = note.name;
     const el = document.createElement('div');
     el.className = 'scale-note';
     // A held exercise shows the fingering you hold, not the chart's answer for
     // that note in isolation. See the comment on `hold` in SCALES.
     const fing = scale.hold || fingeringFor(name);
-    el.innerHTML = `<span class="sn-name">${showNote(name)}</span><span class="sn-fing">${fing ? showFingering(fing) : '?'}</span>`;
+    el.innerHTML = `<span class="sn-name">${showNote(shown[at])}</span><span class="sn-fing">${fing ? showFingering(fing) : '?'}</span>`;
     el.onclick = () => {
       if (note) {
         setNote(note);
