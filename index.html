@@ -972,6 +972,144 @@ body.sheet-open { overflow: hidden; }
   .valve { width: 44px; height: 44px; font-size: 1rem; }
   .chart-grid { grid-template-columns: 1fr; }
 }
+
+/* ===== Play (preview, #95) =====
+   Everything here is behind body.arcade, which only the preview link sets, so
+   a visitor without it gets the page exactly as it was. */
+body.arcade .header p { display: none; }
+body.arcade .tab-drill { display: none; }
+body.arcade #chartCard { display: none; }
+body.arcade:has(#panel-trainer.active) #chartCard { display: block; }
+body.arcade .scale-item .scale-desc,
+body.arcade .scale-item .notes-preview { display: none; }
+body.arcade .scale-item { padding: 12px 14px; }
+
+.pg-stats { display: flex; gap: 8px; margin-bottom: 12px; }
+.pg-stat {
+  flex: 1; min-width: 0; background: var(--card); border: 1px solid var(--card-border);
+  border-radius: var(--radius); padding: 10px 6px; text-align: center;
+}
+.pg-stat b { display: block; font-size: 1.5rem; font-weight: 800; color: var(--gold); line-height: 1.1; }
+.pg-stat span { font-size: 0.6875rem; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.06em; }
+.pg-level { height: 6px; border-radius: 3px; background: var(--surface); margin: 6px 8px 0; overflow: hidden; }
+.pg-level i { display: block; height: 100%; background: var(--gold); border-radius: 3px; transition: width 0.6s ease; }
+
+.pg-goal { display: flex; align-items: center; gap: 10px; padding: 9px 0; font-size: 0.9375rem; }
+.pg-goal + .pg-goal { border-top: 1px solid var(--card-border); }
+.pg-goal .pg-tick {
+  flex: none; width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--card-border);
+  display: flex; align-items: center; justify-content: center; font-size: 0.875rem; color: transparent;
+}
+.pg-goal.done .pg-tick { background: var(--green); border-color: var(--green); color: #fff; }
+.pg-goal.done .pg-goal-text { color: var(--text-dim); text-decoration: line-through; }
+.pg-goal-text { flex: 1; min-width: 0; }
+.pg-goal em { font-style: normal; font-size: 0.75rem; color: var(--gold); font-weight: 700; }
+
+.pg-games { display: grid; gap: 10px; margin-bottom: 14px; }
+.pg-game {
+  display: grid; grid-template-columns: 56px 1fr auto; align-items: center; gap: 12px; width: 100%;
+  text-align: left; padding: 14px; border-radius: var(--radius); border: 1px solid var(--card-border);
+  background: linear-gradient(135deg, var(--card), var(--surface)); color: var(--text);
+  font: inherit; cursor: pointer; transition: transform 0.08s ease;
+}
+.pg-game:active { transform: scale(0.98); }
+.pg-game .pg-emoji {
+  width: 56px; height: 56px; border-radius: 16px; background: var(--gold); color: #1a1a1a;
+  display: flex; align-items: center; justify-content: center; font-size: 1.75rem;
+}
+.pg-game b { display: block; font-size: 1.125rem; font-weight: 800; }
+.pg-game small { display: block; font-size: 0.8125rem; color: var(--text-dim); margin-top: 2px; }
+.pg-game .pg-meta { font-size: 0.8125rem; font-weight: 700; color: var(--gold); white-space: nowrap; }
+
+.pg-swatches { display: flex; gap: 10px; flex-wrap: wrap; }
+.pg-swatch {
+  width: 54px; padding: 0; border: none; background: none; color: var(--text-dim); font: inherit;
+  font-size: 0.6875rem; text-align: center; cursor: pointer;
+}
+.pg-swatch i {
+  display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin: 0 auto 4px;
+  border-radius: 50%; border: 3px solid transparent; font-style: normal; font-size: 1rem;
+}
+.pg-swatch.on i { border-color: var(--text); }
+.pg-swatch.locked i { opacity: 0.35; }
+
+.pg-top { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.pg-top h2 { flex: 1; min-width: 0; margin: 0; font-size: 1.125rem; }
+.pg-x {
+  flex: none; width: 40px; height: 40px; border-radius: 50%; border: none; background: var(--surface);
+  color: var(--text); font-size: 1.125rem; cursor: pointer;
+}
+.pg-clock { font-variant-numeric: tabular-nums; font-weight: 800; font-size: 1.125rem; color: var(--gold); }
+
+.pg-ready { height: 10px; border-radius: 5px; background: var(--surface); overflow: hidden; margin: 6px 0 14px; }
+.pg-ready i { display: block; height: 100%; background: var(--green); transition: width 0.6s ease; }
+.pg-keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.pg-key {
+  position: relative; padding: 12px 4px 10px; border-radius: 12px; border: 2px solid var(--card-border);
+  background: var(--surface); color: var(--text); font: inherit; text-align: center; cursor: pointer; min-width: 0;
+}
+.pg-key b { display: block; font-size: 1.5rem; font-weight: 800; line-height: 1.1; }
+.pg-key small { display: block; font-size: 0.6875rem; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pg-key .pg-stars { font-size: 0.875rem; letter-spacing: 1px; margin-top: 4px; }
+.pg-key.today { border-color: var(--gold); }
+.pg-key.today::after {
+  content: "TODAY"; position: absolute; top: -8px; left: 50%; transform: translateX(-50%);
+  background: var(--gold); color: #1a1a1a; font-size: 0.5625rem; font-weight: 800; padding: 1px 6px; border-radius: 6px;
+}
+.pg-key.full { border-color: var(--green); }
+.pg-stars span, .pg-bigstars span { color: var(--gold); }
+.pg-stars .off, .pg-bigstars .off { opacity: 0.22; color: var(--text-dim); }
+
+.pg-stage { text-align: center; }
+.pg-stage .staff-wrap { margin-bottom: 8px; }
+.pg-note { font-size: 3.5rem; font-weight: 800; color: var(--gold); line-height: 1; }
+.pg-note.hit { animation: pg-pop 0.25s ease; }
+.pg-note.miss { animation: pg-shake 0.3s ease; color: var(--red); }
+@keyframes pg-pop { 50% { transform: scale(1.18); color: var(--green); } }
+@keyframes pg-shake { 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
+.pg-hint { min-height: 1.4em; font-size: 0.9375rem; color: var(--text-dim); margin: 6px 0 10px; }
+.pg-hint.good { color: var(--green); font-weight: 700; }
+.pg-dots { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; margin: 12px 0; }
+.pg-dots i { width: 22px; height: 8px; border-radius: 4px; background: var(--surface); }
+.pg-dots i.done { background: var(--green); }
+.pg-dots i.now { background: var(--gold); }
+.pg-valves { display: flex; justify-content: center; gap: 16px; margin: 14px 0 12px; }
+.pg-valve {
+  width: 76px; height: 76px; border-radius: 50%; border: 4px solid var(--card-border); background: var(--surface);
+  color: var(--text-dim); font: inherit; font-size: 1.75rem; font-weight: 800; cursor: pointer;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.pg-valve.down { background: var(--gold); border-color: var(--gold); color: #1a1a1a; transform: translateY(4px); }
+.pg-valve.show { border-color: var(--green); color: var(--green); }
+.pg-big { width: 100%; height: 58px; font-size: 1.125rem; font-weight: 800; }
+.pg-row { display: flex; gap: 8px; margin-top: 8px; }
+.pg-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+.pg-choice {
+  height: 64px; border-radius: 12px; border: 2px solid var(--card-border); background: var(--surface);
+  color: var(--text); font: inherit; font-size: 1.375rem; font-weight: 800; cursor: pointer; touch-action: manipulation;
+}
+.pg-choice.right { background: var(--green); border-color: var(--green); color: #fff; }
+.pg-choice.wrong { background: var(--red); border-color: var(--red); color: #fff; }
+.pg-bar { height: 8px; border-radius: 4px; background: var(--surface); overflow: hidden; margin-bottom: 12px; }
+.pg-bar i { display: block; height: 100%; background: var(--gold); transition: width 0.2s linear; }
+.pg-score { display: flex; justify-content: center; gap: 22px; margin-bottom: 8px; }
+.pg-score div b { display: block; font-size: 1.75rem; font-weight: 800; color: var(--gold); line-height: 1; }
+.pg-score div span { font-size: 0.6875rem; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.06em; }
+
+.pg-done { text-align: center; padding: 10px 0 4px; }
+.pg-done .pg-bigstars { font-size: 3.25rem; letter-spacing: 6px; margin: 6px 0; }
+.pg-done .pg-bigstars span { display: inline-block; animation: pg-star 0.5s ease backwards; }
+.pg-done .pg-bigstars span:nth-child(2) { animation-delay: 0.2s; }
+.pg-done .pg-bigstars span:nth-child(3) { animation-delay: 0.4s; }
+@keyframes pg-star { from { transform: scale(0) rotate(-40deg); opacity: 0; } }
+.pg-done h2 { font-size: 1.5rem; margin: 4px 0; }
+.pg-done p { color: var(--text-dim); margin: 2px 0 10px; }
+.pg-gain { display: inline-block; background: var(--surface); border-radius: 20px; padding: 4px 12px; margin: 2px; font-size: 0.8125rem; font-weight: 700; color: var(--gold); }
+#pgConfetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 50; }
+@media (max-width: 380px) {
+  .pg-valve { width: 64px; height: 64px; }
+  .pg-note { font-size: 3rem; }
+}
 </style>
 </head>
 <body>
@@ -997,6 +1135,9 @@ body.sheet-open { overflow: hidden; }
     <button class="tab" onclick="showPanel('metro')">Metronome</button>
     <button class="tab" onclick="showPanel('timer')">Timer</button>
   </div>
+
+  <!-- ===== PLAY PANEL (preview, #95): empty until arcadeInit fills it ===== -->
+  <div id="panel-play" class="panel"></div>
 
   <!-- ===== TRAINER PANEL ===== -->
   <div id="panel-trainer" class="panel active">
@@ -6504,6 +6645,638 @@ const PLURALS_EN = {
 };
 // END STRINGS
 
+// ===================== PLAY (preview, #95) =====================
+// Games, goals and a streak on top of the tools. Ryan, 2026-12-05: "kids don't
+// read anything they need games and goals and fun something that keeps them
+// reaching for it". The tools answer "what is this note"; nothing on the page
+// counted anything, was ever won, or knew you had come back.
+//
+// A PREVIEW: it exists only for a browser that opened the page with ?play
+// (remembered there; ?play=off forgets it). Without that, arcadeInit does
+// nothing and the page is the one it was. Its words are English and are not
+// in STRINGS yet, on purpose: they get translated when they stop changing.
+//
+// Three rules it is built on:
+// - It decides nothing about music. Notes, fingerings and what a horn sounds
+//   come from NOTES, SCALES, fingeringFor and soundingFrequency.
+// - The microphone is the tuner's: the same listenStart, the same promise
+//   (measured and dropped), and the use the privacy page names, saying whether
+//   the note you played is the right one. It is on only while a Scale Run is
+//   being played and is switched off by every way out of one.
+// - What a kid sees is a number, a big button and at most one short line.
+const ARCADE_FLAG = 'mello-arcade';
+const ARCADE_SAVE = 'mello-arcade-save';
+const ARCADE_SECONDS = 60;
+// Read faster than the tuner's 100 ms: a scale in eighth notes gives each
+// note about a quarter of a second.
+const ARCADE_LISTEN_MS = 60;
+const ARCADE_THEMES = [
+  { key: 'gold',  name: 'Gold',  at: 0,  color: '#ffd54f', dim: '#bfa030' },
+  { key: 'ice',   name: 'Ice',   at: 6,  color: '#6fd3ff', dim: '#3f8fb5' },
+  { key: 'lava',  name: 'Lava',  at: 15, color: '#ff8a5c', dim: '#b8532f' },
+  { key: 'slime', name: 'Slime', at: 27, color: '#8be25a', dim: '#55963a' },
+  { key: 'ultra', name: 'Ultra', at: 39, color: '#c9a2ff', dim: '#8763b8' },
+];
+const arcade = { on: false, save: null, view: 'home', game: null, hears: null, staff: null, lock: null, done: null };
+
+// ---- The arithmetic, with no page in it, so it can be checked in node ----
+
+// The student's own calendar day, not UTC: a streak that breaks at 7 PM in
+// Florida because it is tomorrow in Greenwich is a streak nobody trusts.
+function arcadeDay(date) {
+  const p = n => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${p(date.getMonth() + 1)}-${p(date.getDate())}`;
+}
+function arcadeDayNumber(day) {
+  const [y, m, d] = day.split('-').map(Number);
+  return Math.round(Date.UTC(y, m - 1, d) / 86400000);
+}
+function arcadeDayName(number) { return new Date(number * 86400000).toISOString().slice(0, 10); }
+
+// Days in a row ending today, or ending yesterday when today has not been
+// played yet: the streak is still alive until the day is over.
+function arcadeStreak(days, today) {
+  const played = new Set(days);
+  let n = arcadeDayNumber(today);
+  if (!played.has(today)) n -= 1;
+  let count = 0;
+  while (played.has(arcadeDayName(n))) { count++; n--; }
+  return count;
+}
+
+function arcadeLevel(xp) {
+  const per = 150;
+  return { level: 1 + Math.floor(xp / per), into: xp % per, per };
+}
+
+// Three stars is the line in steady eighth notes at about 110 to the quarter,
+// two is half that speed, one is getting to the end.
+function arcadeRunStars(seconds, notes) {
+  return seconds <= notes * 0.55 ? 3 : seconds <= notes * 1.0 ? 2 : 1;
+}
+function arcadeQuizStars(score) { return score >= 30 ? 3 : score >= 18 ? 2 : score >= 8 ? 1 : 0; }
+
+// The scales a Scale Run can be played on: the twelve keys and the chromatic
+// octaves. Not the slurs or long tones, which are not races.
+function arcadeRuns() {
+  return SCALES.filter(s => /^Concert /.test(s.name) || /^Chromatic \(/.test(s.name));
+}
+function arcadeMajors() { return SCALES.filter(s => /^Concert /.test(s.name)); }
+// One key a day, round the twelve in the book's order.
+function arcadeKeyOfDay(day) {
+  const majors = arcadeMajors();
+  return majors[((arcadeDayNumber(day) % majors.length) + majors.length) % majors.length];
+}
+
+function arcadeTotalStars(save) {
+  return Object.values(save.stars.run).reduce((a, b) => a + b, 0) + save.stars.blitz + save.stars.name;
+}
+function arcadeTheme(save) {
+  const total = arcadeTotalStars(save);
+  const mine = ARCADE_THEMES.find(th => th.key === save.theme && th.at <= total);
+  return mine || ARCADE_THEMES[0];
+}
+
+function arcadeFreshSave() {
+  return { v: 1, xp: 0, days: [], stars: { run: {}, blitz: 0, name: 0 }, best: { run: {}, blitz: 0, name: 0 }, daily: null, theme: 'gold' };
+}
+
+// Today's three goals, fixed when the day is first opened so a good round
+// cannot move its own target. The targets follow the student: a little under
+// their best, never under 8.
+function arcadeDaily(save, today) {
+  if (save.daily && save.daily.date === today) return save.daily;
+  const target = best => Math.max(8, Math.round(best * 0.8));
+  save.daily = { date: today, key: arcadeKeyOfDay(today).name, blitz: target(save.best.blitz), name: target(save.best.name), done: {}, triple: false };
+  return save.daily;
+}
+
+// One Scale Run, as numbers. `targets` are the frequencies the horn puts in
+// the room, in order. A note counts on the second reading in a row within
+// half a semitone of it: one reading alone can be the slide between two notes.
+// The same pitch twice running (the bottom note, then the arpeggio's first)
+// counts again after a break in the sound or 350 ms, so a held note does not
+// leave a kid stuck and a single reading does not pay twice.
+function arcadeRunNew(targets) {
+  return { targets, at: 0, streak: 0, free: true, hitAt: -Infinity, firstAt: null, lastAt: null, cents: null };
+}
+function arcadeRunTake(run, frequency, now) {
+  if (run.at >= run.targets.length) return false;
+  if (!(frequency > 0)) { run.streak = 0; run.free = true; run.cents = null; return false; }
+  const cents = pitchCents(frequency, run.targets[run.at]);
+  if (!(Math.abs(cents) < 50)) { run.streak = 0; run.free = true; run.cents = null; return false; }
+  run.cents = cents;
+  const repeat = run.at > 0 && Math.abs(pitchCents(run.targets[run.at], run.targets[run.at - 1])) < 50;
+  if (repeat && !run.free && now - run.hitAt < 350) return false;
+  if (++run.streak < 2) return false;
+  run.at++; run.streak = 0; run.free = false; run.hitAt = now;
+  if (run.firstAt === null) run.firstAt = now;
+  run.lastAt = now;
+  return true;
+}
+
+// What a finished game is worth, and what it changes. Returns the lines for
+// the end screen. `result` is { kind: 'run', scale, stars, seconds, mic } or
+// { kind: 'blitz' | 'name', score }.
+function arcadeAward(save, result, today) {
+  const gains = [];
+  const before = { level: arcadeLevel(save.xp).level, stars: arcadeTotalStars(save) };
+  const daily = arcadeDaily(save, today);
+  const give = (label, xp) => { save.xp += xp; gains.push(`${label} +${xp}`); };
+  let best = false;
+  if (result.kind === 'run') {
+    give('Scale Run', 15 + 10 * result.stars);
+    if (result.stars > (save.stars.run[result.scale] || 0)) { save.stars.run[result.scale] = result.stars; best = true; }
+    if (result.mic && (!(save.best.run[result.scale] > 0) || result.seconds < save.best.run[result.scale])) { save.best.run[result.scale] = result.seconds; best = true; }
+    if (result.scale === daily.key && !daily.done.run) { daily.done.run = true; give('Goal', 25); }
+  } else {
+    const stars = arcadeQuizStars(result.score);
+    if (result.score > 0) give(result.kind === 'blitz' ? 'Valve Blitz' : 'Name It', result.score);
+    if (result.score > save.best[result.kind]) { save.best[result.kind] = result.score; best = result.score > 0; }
+    if (stars > save.stars[result.kind]) save.stars[result.kind] = stars;
+    if (result.score >= daily[result.kind] && !daily.done[result.kind]) { daily.done[result.kind] = true; give('Goal', 25); }
+  }
+  if (daily.done.run && daily.done.blitz && daily.done.name && !daily.triple) { daily.triple = true; give('All three', 50); }
+  // A day counts on its first finished game. Sixty kept is two months of
+  // streak, and more than anything here reads back.
+  if (!save.days.includes(today)) save.days = save.days.concat(today).slice(-60);
+  const after = { level: arcadeLevel(save.xp).level, stars: arcadeTotalStars(save) };
+  const unlocked = ARCADE_THEMES.find(th => th.at > before.stars && th.at <= after.stars) || null;
+  return { gains, best, levelUp: after.level > before.level ? after.level : null, unlocked, streak: arcadeStreak(save.days, today) };
+}
+
+// ---- The page ----
+
+function arcadeInit() {
+  const asked = new URLSearchParams(location.search);
+  try {
+    if (asked.has('play')) {
+      if (asked.get('play') === 'off') localStorage.removeItem(ARCADE_FLAG);
+      else localStorage.setItem(ARCADE_FLAG, '1');
+    }
+    arcade.on = localStorage.getItem(ARCADE_FLAG) === '1';
+  } catch (e) {
+    console.error(`[PLAY] this browser keeps nothing, the preview stays off: ${e}`);
+    return;
+  }
+  if (!arcade.on) return;
+  arcade.save = arcadeLoad();
+  document.body.classList.add('arcade');
+
+  const tabs = document.querySelector('.tabs');
+  const tab = document.createElement('button');
+  tab.className = 'tab tab-play';
+  tab.textContent = 'Play';
+  tab.onclick = () => showPanel('play');
+  tabs.insertBefore(tab, tabs.firstChild);
+  // The typed drill gives way to Name It, which asks the same question
+  // without a phone keyboard.
+  tabs.querySelectorAll('.tab').forEach(b => { if ((b.getAttribute('onclick') || '').includes("'drill'")) b.classList.add('tab-drill'); });
+
+  // Lands on Play. showPanel reads the click that called it, so do its work here.
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+  document.getElementById('panel-play').classList.add('active');
+  tab.classList.add('active');
+
+  const staff = document.getElementById('staff').cloneNode(true);
+  staff.id = 'gameStaff';
+  staff.querySelectorAll('[id]').forEach(el => { el.id = 'g-' + el.id; });
+  arcade.staff = staff;
+
+  document.addEventListener('visibilitychange', () => { if (document.hidden) arcadeLeave(); });
+  arcadePaintTheme();
+  arcadeRender();
+  console.info(`[PLAY] preview on: ${arcadeTotalStars(arcade.save)} stars, ${arcade.save.xp} xp, streak ${arcadeStreak(arcade.save.days, arcadeDay(new Date()))}`);
+}
+
+function arcadeLoad() {
+  const fresh = arcadeFreshSave();
+  try {
+    const raw = localStorage.getItem(ARCADE_SAVE);
+    if (!raw) return fresh;
+    const kept = JSON.parse(raw);
+    if (!kept || kept.v !== 1) throw new Error('not a version 1 save');
+    return Object.assign(fresh, kept, { stars: Object.assign(fresh.stars, kept.stars), best: Object.assign(fresh.best, kept.best) });
+  } catch (e) {
+    console.error(`[PLAY] the saved progress could not be read, starting clean: ${e}`);
+    return fresh;
+  }
+}
+function arcadeStore() {
+  try { localStorage.setItem(ARCADE_SAVE, JSON.stringify(arcade.save)); }
+  catch (e) { console.error(`[PLAY] progress was not saved: ${e}`); }
+}
+
+function arcadePaintTheme() {
+  const th = arcadeTheme(arcade.save);
+  document.body.style.setProperty('--gold', th.color);
+  document.body.style.setProperty('--gold-dim', th.dim);
+}
+function arcadePickTheme(key) {
+  const th = ARCADE_THEMES.find(x => x.key === key);
+  if (!th || th.at > arcadeTotalStars(arcade.save)) return;
+  arcade.save.theme = key;
+  arcadeStore();
+  arcadePaintTheme();
+  arcadeRender();
+}
+
+// Every way out of a game: the ✕, another tab, the page going to the
+// background. The microphone goes off here and nowhere is it left on.
+function arcadeLeave() {
+  if (!arcade.on || !arcade.game) return;
+  const game = arcade.game;
+  arcade.game = null;
+  arcade.hears = null;
+  clearInterval(game.clock);
+  (game.timeouts || []).forEach(clearTimeout);
+  if (game.kind === 'run' && game.mic) { listenStop(); console.info('[PLAY] left a Scale Run, microphone off'); }
+  if (arcade.lock) { arcade.lock.release().catch(() => {}); arcade.lock = null; }
+  arcade.view = 'home';
+  arcadeRender();
+}
+function arcadeHome() { if (arcade.game) arcadeLeave(); else { arcade.view = 'home'; arcadeRender(); } }
+function arcadeOpen(view) { arcade.view = view; arcadeRender(); }
+// The horn changed: the keys, the notes in the pool and what the microphone
+// should hear are all the new horn's.
+function arcadeInstrumentChanged() { if (arcade.game) arcadeLeave(); else arcadeRender(); }
+
+function arcadeStarsHtml(n, of = 3) {
+  let html = '';
+  for (let i = 0; i < of; i++) html += `<span class="${i < n ? '' : 'off'}">★</span>`;
+  return html;
+}
+// What a key is called on its tile: the letter the student's page is in.
+function arcadeKeyLabel(scale) {
+  const m = /^Concert (\S+) \(Written (\S+)\)$/.exec(scale.name);
+  if (!m) return { big: '½', small: scale.name.replace('Chromatic ', '').replace(/[()]/g, '') };
+  const concert = concertKeyFor(m[2]);
+  if (INSTRUMENTS[instrument].transposition === 0) return { big: showNote(concert), small: 'major' };
+  return { big: showNote(m[2]), small: 'Concert ' + showNote(concert) };
+}
+
+function arcadeRender() {
+  if (!arcade.on || arcade.game) return;
+  const box = document.getElementById('panel-play');
+  const save = arcade.save, today = arcadeDay(new Date());
+  if (arcade.view === 'keys') return arcadeRenderKeys(box, save, today);
+  if (arcade.view === 'done' && arcade.done) return arcadeRenderDone(box);
+  const daily = arcadeDaily(save, today), level = arcadeLevel(save.xp), total = arcadeTotalStars(save);
+  const streak = arcadeStreak(save.days, today), playedToday = save.days.includes(today);
+  const keyOfDay = SCALES.find(s => s.name === daily.key) || arcadeKeyOfDay(today);
+  const goal = (done, text) => `<div class="pg-goal${done ? ' done' : ''}"><span class="pg-tick">✓</span><span class="pg-goal-text">${text}</span><em>+25</em></div>`;
+  const runStars = Object.values(save.stars.run).reduce((a, b) => a + b, 0);
+  box.innerHTML = `
+    <div class="pg-stats">
+      <div class="pg-stat"><b>${playedToday ? '🔥' : '🕯️'} ${streak}</b><span>day streak</span></div>
+      <div class="pg-stat"><b>★ ${total}</b><span>stars</span></div>
+      <div class="pg-stat"><b>${level.level}</b><span>level</span><div class="pg-level"><i style="width:${Math.round(100 * level.into / level.per)}%"></i></div></div>
+    </div>
+    <div class="card">
+      <h2>Today</h2>
+      ${goal(daily.done.run, `Scale Run in ${arcadeKeyLabel(keyOfDay).big}`)}
+      ${goal(daily.done.blitz, `Valve Blitz: ${daily.blitz} or more`)}
+      ${goal(daily.done.name, `Name It: ${daily.name} or more`)}
+    </div>
+    <div class="pg-games">
+      <button class="pg-game" onclick="arcadeOpen('keys')"><span class="pg-emoji">🎺</span><span><b>Scale Run</b><small>Play it. The app listens.</small></span><span class="pg-meta">★ ${runStars}/${arcadeRuns().length * 3}</span></button>
+      <button class="pg-game" onclick="arcadeQuizStart('blitz')"><span class="pg-emoji">⚡</span><span><b>Valve Blitz</b><small>60 seconds. Right valves, fast.</small></span><span class="pg-meta">best ${save.best.blitz}</span></button>
+      <button class="pg-game" onclick="arcadeQuizStart('name')"><span class="pg-emoji">👀</span><span><b>Name It</b><small>60 seconds. Read it, tap it.</small></span><span class="pg-meta">best ${save.best.name}</span></button>
+    </div>
+    <div class="card">
+      <h2>Horn color</h2>
+      <div class="pg-swatches">${ARCADE_THEMES.map(th => {
+        const locked = th.at > total, on = arcadeTheme(save).key === th.key;
+        return `<button class="pg-swatch${on ? ' on' : ''}${locked ? ' locked' : ''}" onclick="arcadePickTheme('${th.key}')"><i style="background:${th.color}">${locked ? '🔒' : ''}</i>${locked ? '★ ' + th.at : th.name}</button>`;
+      }).join('')}</div>
+    </div>`;
+}
+
+function arcadeRenderKeys(box, save, today) {
+  const daily = arcadeDaily(save, today);
+  const majors = arcadeMajors();
+  const ready = majors.filter(s => save.stars.run[s.name] === 3).length;
+  box.innerHTML = `
+    <div class="pg-top"><button class="pg-x" onclick="arcadeHome()" aria-label="Back">←</button><h2>Pick a key</h2><span class="pg-clock">${ready}/${majors.length}</span></div>
+    <div class="pg-ready"><i style="width:${Math.round(100 * ready / majors.length)}%"></i></div>
+    <div class="pg-keys">${arcadeRuns().map(s => {
+      const label = arcadeKeyLabel(s), stars = save.stars.run[s.name] || 0;
+      return `<button class="pg-key${s.name === daily.key ? ' today' : ''}${stars === 3 ? ' full' : ''}" onclick="arcadeRunOpen(${SCALES.indexOf(s)})"><b>${label.big}</b><small>${label.small}</small><div class="pg-stars">${arcadeStarsHtml(stars)}</div></button>`;
+    }).join('')}</div>`;
+}
+
+// ---- Scale Run ----
+
+function arcadeRunOpen(index) {
+  const scale = SCALES[index];
+  const notes = scaleNotesFor(scale);
+  arcade.game = {
+    kind: 'run', scale, notes, shown: scaleNoteNames(scale), mic: false, live: false, taps: false, timeouts: [],
+    run: arcadeRunNew(notes.map(n => soundingFrequency(n.freq, instrument))), heard: '',
+  };
+  arcade.view = 'run';
+  const label = arcadeKeyLabel(scale);
+  document.getElementById('panel-play').innerHTML = `
+    <div class="pg-top"><button class="pg-x" onclick="arcadeHome()" aria-label="Close">✕</button><h2>${label.big === '½' ? scale.name : label.big + ' major'}</h2><span class="pg-clock" id="pgClock">0.0</span></div>
+    <div class="card pg-stage">
+      <div class="staff-wrap" id="pgStaffWrap"></div>
+      <div class="pg-note" id="pgNote"></div>
+      <div class="valve-row" style="margin-top:10px"><div class="valve" id="pgV1">1</div><div class="valve" id="pgV2">2</div><div class="valve" id="pgV3">3</div></div>
+      <div class="pg-dots" id="pgDots">${notes.map(() => '<i></i>').join('')}</div>
+      <div class="pg-hint" id="pgHint">Horn up?</div>
+      <div id="pgRunButtons">
+        <button class="btn btn-primary pg-big" onclick="arcadeRunGo()">🎤 Start</button>
+        <div class="pg-row">
+          <button class="btn btn-secondary" onclick="arcadeRunHear()">🔊 Hear it</button>
+          <button class="btn btn-secondary" onclick="arcadeRunTaps()">👆 No mic</button>
+        </div>
+      </div>
+    </div>`;
+  document.getElementById('pgStaffWrap').appendChild(arcade.staff);
+  arcadeRunPaint();
+  console.info(`[PLAY] Scale Run opened: ${scale.name} on ${instrument}, ${notes.length} notes`);
+}
+
+function arcadeRunPaint(hit) {
+  const game = arcade.game;
+  if (!game || game.kind !== 'run') return;
+  const at = Math.min(game.run.at, game.notes.length - 1);
+  const note = game.notes[at], name = document.getElementById('pgNote');
+  name.textContent = showNote(game.shown[at]);
+  if (hit) { name.classList.remove('hit'); void name.offsetWidth; name.classList.add('hit'); }
+  const finger = fingeringFor(note.name) || '';
+  ['1', '2', '3'].forEach(v => document.getElementById('pgV' + v).classList.toggle('pressed', finger.includes(v)));
+  drawNoteOnStaff('gameStaff', note, 'g-');
+  document.querySelectorAll('#pgDots i').forEach((dot, i) => { dot.className = i < game.run.at ? 'done' : i === game.run.at ? 'now' : ''; });
+}
+
+async function arcadeRunGo() {
+  const game = arcade.game;
+  if (!game || game.kind !== 'run' || game.live) return;
+  const hint = document.getElementById('pgHint');
+  hint.textContent = 'Allow the microphone';
+  game.mic = true;
+  await listenStart();
+  if (arcade.game !== game) return;     // left while the browser was asking
+  if (listen.state !== 'listening') {
+    game.mic = false;
+    listenStop();
+    hint.textContent = listen.state === 'denied' ? 'The microphone is off for this page. Tap the notes instead.' : 'No microphone here. Tap the notes instead.';
+    console.error(`[PLAY] no microphone for the Scale Run (${listen.state}), offering taps`);
+    return;
+  }
+  // The tuner reads ten times a second; a run of eighth notes needs more.
+  clearInterval(listen.timer);
+  listen.timer = setInterval(listenRead, ARCADE_LISTEN_MS);
+  if (navigator.wakeLock) navigator.wakeLock.request('screen').then(l => { if (arcade.game === game) arcade.lock = l; else l.release(); }, () => {});
+  game.live = true;
+  arcade.hears = arcadeRunHears;
+  document.getElementById('pgRunButtons').innerHTML = '';
+  hint.textContent = 'Go when you are ready';
+  game.clock = setInterval(arcadeRunClock, 100);
+  console.info('[PLAY] Scale Run listening');
+}
+
+// No microphone, or no horn in the room: tap through the notes. It teaches
+// the order and the fingerings, and earns one star, never three.
+function arcadeRunTaps() {
+  const game = arcade.game;
+  if (!game || game.kind !== 'run' || game.live) return;
+  game.live = true; game.taps = true;
+  document.getElementById('pgHint').textContent = 'Finger it, then tap';
+  document.getElementById('pgRunButtons').innerHTML = '<button class="btn btn-primary pg-big" onpointerdown="arcadeRunTap()">Next note</button>';
+  game.clock = setInterval(arcadeRunClock, 100);
+}
+function arcadeRunTap() {
+  const game = arcade.game;
+  if (!game || game.kind !== 'run' || !game.taps) return;
+  const run = game.run, now = performance.now();
+  playTone(game.notes[run.at].freq, 0.18);
+  run.at++;
+  if (run.firstAt === null) run.firstAt = now;
+  run.lastAt = now;
+  if (run.at >= run.targets.length) arcadeRunFinish(); else arcadeRunPaint(true);
+}
+
+function arcadeRunHear() {
+  const game = arcade.game;
+  if (!game || game.kind !== 'run' || game.live) return;
+  game.timeouts.forEach(clearTimeout);
+  game.timeouts = game.notes.map((n, i) => setTimeout(() => playTone(n.freq, 0.3), i * 330));
+}
+
+function arcadeRunClock() {
+  const game = arcade.game;
+  if (!game || game.kind !== 'run' || game.run.firstAt === null) return;
+  document.getElementById('pgClock').textContent = ((performance.now() - game.run.firstAt) / 1000).toFixed(1);
+}
+
+// Called by listenRead with what the microphone has right now.
+function arcadeRunHears(frequency) {
+  const game = arcade.game;
+  if (!game || game.kind !== 'run' || !game.live) return;
+  const run = game.run, hint = document.getElementById('pgHint');
+  if (arcadeRunTake(run, frequency, performance.now())) {
+    if (navigator.vibrate) navigator.vibrate(20);
+    if (run.at >= run.targets.length) return arcadeRunFinish();
+    hint.textContent = ''; hint.className = 'pg-hint';
+    return arcadeRunPaint(true);
+  }
+  if (!(frequency > 0)) { game.wrong = null; return; }
+  // Say what was heard only when it is a WRONG note that is being held. The
+  // note just played is still ringing when the next one becomes the target,
+  // and calling that a miss made the line flicker through a clean run (seen
+  // against a recorded scale, 2026-12-05). So: not the note before this one,
+  // and the same wrong note three readings running.
+  const cents = pitchCents(frequency, run.targets[run.at]);
+  if (Math.abs(cents) < 50) { game.wrong = null; return; }
+  if (run.at > 0 && Math.abs(pitchCents(frequency, run.targets[run.at - 1])) < 50) return;
+  const heard = nameOfSemitone(midiOf(frequency) + INSTRUMENTS[instrument].transposition);
+  game.wrong = game.wrong && game.wrong.name === heard ? { name: heard, count: game.wrong.count + 1 } : { name: heard, count: 1 };
+  if (game.wrong.count >= 3) hint.textContent = `${showNote(heard)} ${cents > 0 ? '↓ lower' : '↑ higher'}`;
+}
+
+function arcadeRunFinish() {
+  const game = arcade.game;
+  const seconds = (game.run.lastAt - game.run.firstAt) / 1000;
+  const stars = game.mic ? arcadeRunStars(seconds, game.notes.length) : 1;
+  console.info(`[PLAY] Scale Run finished: ${game.scale.name}, ${seconds.toFixed(1)} s, ${stars} stars, ${game.mic ? 'by ear' : 'by taps'}`);
+  arcadeFinish({ kind: 'run', scale: game.scale.name, stars, seconds, mic: game.mic },
+    { title: arcadeKeyLabel(game.scale).big === '½' ? game.scale.name : arcadeKeyLabel(game.scale).big + ' major', line: `${seconds.toFixed(1)} seconds`, stars, again: `arcadeRunOpen(${SCALES.indexOf(game.scale)})` });
+}
+
+// ---- Valve Blitz and Name It: one loop, two ways to answer ----
+
+// The notes in play: the student's own practice range, on their own horn.
+function arcadePool() {
+  const pool = getRange().filter(n => fingeringFor(n.name));
+  return pool.length >= 4 ? pool : instrumentSelectable().filter(n => fingeringFor(n.name));
+}
+
+function arcadeQuizStart(kind) {
+  const pool = arcadePool();
+  arcade.game = { kind, pool, score: 0, combo: 0, note: null, pressed: new Set(), locked: false, timeouts: [], endsAt: performance.now() + ARCADE_SECONDS * 1000 };
+  arcade.view = kind;
+  document.getElementById('panel-play').innerHTML = `
+    <div class="pg-top"><button class="pg-x" onclick="arcadeHome()" aria-label="Close">✕</button><h2>${kind === 'blitz' ? 'Valve Blitz' : 'Name It'}</h2><span class="pg-clock" id="pgClock">${ARCADE_SECONDS}</span></div>
+    <div class="pg-bar"><i id="pgBar" style="width:100%"></i></div>
+    <div class="card pg-stage">
+      <div class="pg-score"><div><b id="pgScore">0</b><span>score</span></div><div><b id="pgCombo">0</b><span>in a row</span></div></div>
+      <div class="staff-wrap" id="pgStaffWrap"></div>
+      <div class="pg-note" id="pgNote"></div>
+      <div id="pgAnswer"></div>
+    </div>`;
+  document.getElementById('pgStaffWrap').appendChild(arcade.staff);
+  arcade.game.clock = setInterval(arcadeQuizClock, 200);
+  arcadeQuizNext();
+  console.info(`[PLAY] ${kind} started on ${instrument}, ${pool.length} notes in play`);
+}
+
+function arcadeQuizClock() {
+  const game = arcade.game;
+  if (!game || game.kind === 'run') return;
+  const left = Math.max(0, game.endsAt - performance.now());
+  document.getElementById('pgClock').textContent = Math.ceil(left / 1000);
+  document.getElementById('pgBar').style.width = (100 * left / (ARCADE_SECONDS * 1000)) + '%';
+  if (left <= 0) {
+    console.info(`[PLAY] ${game.kind} finished: ${game.score}`);
+    const stars = arcadeQuizStars(game.score);
+    arcadeFinish({ kind: game.kind, score: game.score },
+      { title: game.kind === 'blitz' ? 'Valve Blitz' : 'Name It', line: `${game.score} right`, stars, again: `arcadeQuizStart('${game.kind}')` });
+  }
+}
+
+function arcadeQuizNext() {
+  const game = arcade.game;
+  if (!game || game.kind === 'run') return;
+  let note;
+  do { note = game.pool[Math.floor(Math.random() * game.pool.length)]; } while (game.pool.length > 1 && note === game.note);
+  game.note = note; game.pressed = new Set(); game.locked = false;
+  drawNoteOnStaff('gameStaff', note, 'g-');
+  const name = document.getElementById('pgNote'), answer = document.getElementById('pgAnswer');
+  name.className = 'pg-note';
+  if (game.kind === 'blitz') {
+    name.textContent = showNote(note.name);
+    answer.innerHTML = `<div class="pg-valves">${[1, 2, 3].map(v => `<button class="pg-valve" id="pgValve${v}" onpointerdown="arcadeValve(${v})">${v}</button>`).join('')}</div>
+      <button class="btn btn-primary pg-big" onpointerdown="arcadeBlow()">Blow</button>`;
+  } else {
+    // The staff asks; the name is the answer.
+    name.textContent = '';
+    const at = game.pool.indexOf(note);
+    const near = game.pool.filter((n, i) => n !== note && Math.abs(i - at) <= 4);
+    const wrong = near.sort(() => Math.random() - 0.5).slice(0, 3);
+    const choices = [note, ...wrong].sort(() => Math.random() - 0.5);
+    answer.innerHTML = `<div class="pg-choices">${choices.map(n => `<button class="pg-choice" data-name="${n.name}" onpointerdown="arcadeName('${n.name}')">${showNote(n.name)}</button>`).join('')}</div>`;
+  }
+}
+
+function arcadeValve(v) {
+  const game = arcade.game;
+  if (!game || game.kind !== 'blitz' || game.locked) return;
+  if (game.pressed.has(v)) game.pressed.delete(v); else game.pressed.add(v);
+  document.getElementById('pgValve' + v).classList.toggle('down', game.pressed.has(v));
+}
+function arcadeBlow() {
+  const game = arcade.game;
+  if (!game || game.kind !== 'blitz' || game.locked) return;
+  const mine = game.pressed.size ? [...game.pressed].sort().join('+') : 'Open';
+  const right = fingeringFor(game.note.name);
+  if (mine !== right) [1, 2, 3].forEach(v => { const b = document.getElementById('pgValve' + v); b.classList.remove('down'); b.classList.toggle('show', right.includes(String(v))); });
+  arcadeQuizAnswer(mine === right, mine === right ? '' : showFingering(right));
+}
+function arcadeName(name) {
+  const game = arcade.game;
+  if (!game || game.kind !== 'name' || game.locked) return;
+  const ok = name === game.note.name;
+  document.querySelectorAll('.pg-choice').forEach(b => {
+    if (b.dataset.name === game.note.name) b.classList.add('right'); else if (b.dataset.name === name) b.classList.add('wrong');
+  });
+  arcadeQuizAnswer(ok, '');
+}
+
+function arcadeQuizAnswer(ok, correction) {
+  const game = arcade.game, name = document.getElementById('pgNote');
+  game.locked = true;
+  if (ok) {
+    game.score++; game.combo++;
+    playTone(game.note.freq, 0.14);
+    if (navigator.vibrate) navigator.vibrate(15);
+    name.classList.add('hit');
+  } else {
+    game.combo = 0;
+    name.classList.add('miss');
+    if (correction) name.textContent = correction;
+  }
+  document.getElementById('pgScore').textContent = game.score;
+  document.getElementById('pgCombo').textContent = game.combo;
+  // A miss stays up long enough to read the right answer; a hit moves on.
+  game.timeouts.push(setTimeout(() => { if (arcade.game === game) arcadeQuizNext(); }, ok ? 220 : 900));
+}
+
+// ---- The end of any game ----
+
+function arcadeFinish(result, shown) {
+  const game = arcade.game;
+  arcade.game = null;
+  arcade.hears = null;
+  clearInterval(game.clock);
+  (game.timeouts || []).forEach(clearTimeout);
+  if (game.kind === 'run' && game.mic) { listenStop(); console.info('[PLAY] microphone off'); }
+  if (arcade.lock) { arcade.lock.release().catch(() => {}); arcade.lock = null; }
+  const award = arcadeAward(arcade.save, result, arcadeDay(new Date()));
+  arcadeStore();
+  arcade.done = { shown, award };
+  arcade.view = 'done';
+  arcadeRender();
+  if (shown.stars >= 2 || award.levelUp || award.unlocked || award.best) arcadeConfetti();
+  console.info(`[PLAY] awarded: ${award.gains.join(', ') || 'nothing'}; streak ${award.streak}${award.levelUp ? ', level ' + award.levelUp : ''}${award.unlocked ? ', unlocked ' + award.unlocked.name : ''}`);
+}
+
+function arcadeRenderDone(box) {
+  const { shown, award } = arcade.done;
+  const extra = [];
+  if (award.best) extra.push('New best!');
+  if (award.levelUp) extra.push(`Level ${award.levelUp}!`);
+  if (award.unlocked) extra.push(`New horn color: ${award.unlocked.name}`);
+  box.innerHTML = `
+    <div class="card pg-done">
+      <div class="pg-bigstars">${arcadeStarsHtml(shown.stars)}</div>
+      <h2>${shown.title}</h2>
+      <p>${shown.line}${extra.length ? ' · ' + extra.join(' · ') : ''}</p>
+      <div>${award.gains.map(g => `<span class="pg-gain">${g}</span>`).join('')}<span class="pg-gain">🔥 ${award.streak}</span></div>
+      <div class="pg-row" style="margin-top:16px">
+        <button class="btn btn-primary pg-big" onclick="${shown.again}">Again</button>
+        <button class="btn btn-secondary pg-big" onclick="arcadeHome()">Home</button>
+      </div>
+    </div>`;
+}
+
+function arcadeConfetti() {
+  const canvas = document.createElement('canvas');
+  canvas.id = 'pgConfetti';
+  document.body.appendChild(canvas);
+  const w = canvas.width = innerWidth, h = canvas.height = innerHeight, ctx = canvas.getContext('2d');
+  const colors = ARCADE_THEMES.map(th => th.color).concat('#ffffff');
+  const bits = Array.from({ length: 90 }, () => ({
+    x: w / 2, y: h * 0.35, vx: (Math.random() - 0.5) * 14, vy: -Math.random() * 13 - 3,
+    size: 5 + Math.random() * 6, color: colors[Math.floor(Math.random() * colors.length)], turn: Math.random() * 6,
+  }));
+  const started = performance.now();
+  (function frame(now) {
+    const age = now - started;
+    ctx.clearRect(0, 0, w, h);
+    for (const b of bits) {
+      b.vy += 0.45; b.x += b.vx; b.y += b.vy; b.turn += 0.2;
+      ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.turn);
+      ctx.globalAlpha = Math.max(0, 1 - age / 1800);
+      ctx.fillStyle = b.color; ctx.fillRect(-b.size / 2, -b.size / 2, b.size, b.size * 0.6);
+      ctx.restore();
+    }
+    if (age < 1800) requestAnimationFrame(frame); else canvas.remove();
+  })(started);
+}
+
 function init() {
   loadLanguage();
   localizePage();
@@ -6528,6 +7301,8 @@ function init() {
   buildChartsCard();
   buildLanguageControls();
   registerOffline();
+  // Last: it reads the horn, the range and the staff the lines above made.
+  arcadeInit();
 }
 
 // The worker that lets the page open with no signal (#78, sw.js). It holds no
@@ -6550,6 +7325,8 @@ function registerOffline() {
 
 // ===================== PANELS =====================
 function showPanel(name) {
+  // A game left by its tab is a game over, and its microphone goes off (#95).
+  if (name !== 'play') arcadeLeave();
   document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
   document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
   document.getElementById('panel-' + name).classList.add('active');
@@ -6625,6 +7402,8 @@ function applyInstrument() {
     console.info(`[PART] the instrument is now ${instrument}, stopped so the part is not left at the old pitch`);
     renderChart();
   }
+  // The games' keys, notes and target pitches are the horn's (#95).
+  if (arcade.on) arcadeInstrumentChanged();
 }
 
 // ===================== RANGE =====================
@@ -7368,6 +8147,9 @@ function listenRead() {
   const frame = pitchFrame(ring.subarray(ring.length - LISTEN_WINDOW), rate);
   const before = { outcome: listen.held.outcome, length: listen.held.length, pitch: listen.held.pitch };
   const shown = listen.held.take(frame.frequency, frame.level);
+  // A Scale Run takes the raw reading (#95): the gate above waits for a HELD
+  // note, and a scale's notes are gone before it would let one through.
+  if (arcade.hears) arcade.hears(frame.frequency, frame.level);
   // The record of what the gate decided: one line when a note takes hold, one
   // for each pitched sound let go and why. On a real horn this is how a
   // session says whether the horn itself was ever dropped.
