@@ -42,6 +42,7 @@
 		40F8CB299752BE3470D52618 /* band-room-march-picture.pdf in Resources */ = {isa = PBXBuildFile; fileRef = 8193BBC428683746D09FB706 /* band-room-march-picture.pdf */; };
 		41349DFDC334C52140EC9FC6 /* ReferenceTone.swift in Sources */ = {isa = PBXBuildFile; fileRef = D28ED37A95445AFC4ECBCCF9 /* ReferenceTone.swift */; };
 		416833155E0E6849519E29EA /* LyreCardPrintTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3AF622425714B9F47EAD262C /* LyreCardPrintTests.swift */; };
+		44CD02D5FC309D4DFFBBC3B4 /* reading-photo-band-room-march.json in Resources */ = {isa = PBXBuildFile; fileRef = 19F6CC096AFB96E6E432C8A5 /* reading-photo-band-room-march.json */; };
 		45EC5EC0400B56E83DB34798 /* ChartLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = EEC3616D7AA483A5F31A42AE /* ChartLibrary.swift */; };
 		4788DA5478C532F4503C39A8 /* reader-traps.pdf in Resources */ = {isa = PBXBuildFile; fileRef = 17B92F39E789758FBBC241A6 /* reader-traps.pdf */; };
 		4789634E88FF4AC63C8024B0 /* NoteCheckTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C25084319DA86728D8AEF398 /* NoteCheckTests.swift */; };
@@ -142,6 +143,7 @@
 		F3FFAB9ED70CC2031377FA4D /* bass-clef-picture.pdf in Resources */ = {isa = PBXBuildFile; fileRef = 451A136E4D7E0C34F9C0DD98 /* bass-clef-picture.pdf */; };
 		F81D6597AF1583DFB274AED1 /* TimerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 88E5B3D84CA22ED8E42B762D /* TimerView.swift */; };
 		F832AD8E5F0DA9EF9F7B5D7A /* CardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD725D43F83EEA1898531189 /* CardView.swift */; };
+		F9CC6F499DF79E9A283B3AD9 /* MusicXMLScore.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7EF0DF8A597B710BE09F17 /* MusicXMLScore.swift */; };
 		FC3550A993DD31189C91F7E5 /* NoteNames.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D9F28AB03CF8F5D5F68E4DA /* NoteNames.swift */; };
 		FCED2180D3BC7651EBB283B9 /* jumps-ds.musicxml in Resources */ = {isa = PBXBuildFile; fileRef = 95304765525A48C267FBA973 /* jumps-ds.musicxml */; };
 		FF6CFDD2E04E528E77DD1762 /* TempoMarksTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 72E0C4DD811C5118C0779216 /* TempoMarksTests.swift */; };
@@ -166,6 +168,7 @@
 		149E710361AE533F8180132F /* BassClef.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BassClef.swift; sourceTree = "<group>"; };
 		15A686D9C80C29EEA859F369 /* AudioSessionController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioSessionController.swift; sourceTree = "<group>"; };
 		17B92F39E789758FBBC241A6 /* reader-traps.pdf */ = {isa = PBXFileReference; lastKnownFileType = image.pdf; path = "reader-traps.pdf"; sourceTree = "<group>"; };
+		19F6CC096AFB96E6E432C8A5 /* reading-photo-band-room-march.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "reading-photo-band-room-march.json"; sourceTree = "<group>"; };
 		1A63B5EC99E11A4D6F3F3BD2 /* ValveView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ValveView.swift; sourceTree = "<group>"; };
 		1B24D842AFE8C77C1136BCAD /* ScoreBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScoreBuilder.swift; sourceTree = "<group>"; };
 		1D9F28AB03CF8F5D5F68E4DA /* NoteNames.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NoteNames.swift; sourceTree = "<group>"; };
@@ -276,6 +279,7 @@
 		D50FE05D57766077A408D474 /* LyreCardsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LyreCardsTests.swift; sourceTree = "<group>"; };
 		D637067C31A4B9D581467417 /* CardStripsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardStripsTests.swift; sourceTree = "<group>"; };
 		D800E6D7248F3C112DEE0F1C /* MusicFontTableTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MusicFontTableTests.swift; sourceTree = "<group>"; };
+		DA7EF0DF8A597B710BE09F17 /* MusicXMLScore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MusicXMLScore.swift; sourceTree = "<group>"; };
 		DBE51FF7913BEC83F69B9420 /* Score.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Score.swift; sourceTree = "<group>"; };
 		DC67C6C5AB24EEBC34AACFBE /* MellophoneTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = MellophoneTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		E04181F617E1CC567F2BDDE0 /* card-turns.pdf */ = {isa = PBXFileReference; lastKnownFileType = image.pdf; path = "card-turns.pdf"; sourceTree = "<group>"; };
@@ -388,6 +392,7 @@
 			children = (
 				61C887FF9BBCE76278638BEF /* MusicFontTable.swift */,
 				422102F28CCCE051180820F5 /* MusicSymbol.swift */,
+				DA7EF0DF8A597B710BE09F17 /* MusicXMLScore.swift */,
 				CB62C6D2F22EBC77DBCE094C /* PageGeometry.swift */,
 				5C96DA2680827170DC7A35B6 /* PDFGlyphReader.swift */,
 				A268193745F40A09133686DA /* PhotoFlattener.swift */,
@@ -471,6 +476,7 @@
 				FA3A0E2757223155CB15FCB6 /* photo-small-band-room-march.png */,
 				BB11F8834569ED0C8972F252 /* reader-traps.musicxml */,
 				17B92F39E789758FBBC241A6 /* reader-traps.pdf */,
+				19F6CC096AFB96E6E432C8A5 /* reading-photo-band-room-march.json */,
 				3E1C6D92FCBF8796FD71D5BB /* repeats-picture.pdf */,
 				86D4C4922E9A09BB7C82FF9D /* repeats.musicxml */,
 				475A7CBFD2480A54B31673CB /* repeats.pdf */,
@@ -644,6 +650,7 @@
 				7E5FE34A090FADBF1CBB4FFF /* photo-small-band-room-march.png in Resources */,
 				8784CA897FBBE0F30C6E0AB2 /* reader-traps.musicxml in Resources */,
 				4788DA5478C532F4503C39A8 /* reader-traps.pdf in Resources */,
+				44CD02D5FC309D4DFFBBC3B4 /* reading-photo-band-room-march.json in Resources */,
 				506F63134A14D6F406CA3F42 /* repeats-picture.pdf in Resources */,
 				ED9A3A04D7B481741B5B9AD8 /* repeats.musicxml in Resources */,
 				78EA01A935E3BC2136603BB7 /* repeats.pdf in Resources */,
@@ -682,6 +689,7 @@
 				4E3841CD575384BE8DDD9675 /* MetronomeView.swift in Sources */,
 				4FF6F1629AC505E01CC8B4A7 /* MusicFontTable.swift in Sources */,
 				4899BF886964EF393B80611B /* MusicSymbol.swift in Sources */,
+				F9CC6F499DF79E9A283B3AD9 /* MusicXMLScore.swift in Sources */,
 				AE0505C51C10C9A56FE2A3B1 /* Note.swift in Sources */,
 				3EFC660C174ACFDFA16DB36F /* NoteCheck.swift in Sources */,
 				0E41C281C180878BC47788A5 /* NoteCheckView.swift in Sources */,
