@@ -178,7 +178,12 @@ enum PixelHoles {
         // the other with only the line's thickness between them, centred on
         // one x (an oval is tilted, so the halves sit up to a third of a
         // space apart) and as wide as each other. Kept that strict because a looser
-        // merge joined a head's hole to the pocket of paper beside it.
+        // merge joined a head's hole to the pocket of paper beside it. On a
+        // clean page the halves measure 0.31 of a space apart and on a
+        // flattened photo 0.38, where a ledger line comes out a pixel
+        // thicker and hides more of the oval's middle (#98): at 0.35 every
+        // half note on a ledger line was lost from a photo, and at 0.45 no
+        // chart we have, ours or Sam's, reads any differently.
         let space = staves.map(\.space).reduce(0, +) / Double(max(staves.count, 1))
         let thickness = Int((staves.map(\.thickness).max() ?? 3).rounded(.up)) + 2
         holes.sort { $0.y0 < $1.y0 }
@@ -192,7 +197,7 @@ enum PixelHoles {
                    let wa = Double(hole.x1 - hole.x0 + 1), wb = Double(other.x1 - other.x0 + 1)
                    return !used.contains(j) && j != i && other.y0 > hole.y1 && other.y0 - hole.y1 <= thickness + 1
                        && Double(other.y1 - other.y0 + 1) <= 0.55 * space
-                       && abs(other.cx - hole.cx) <= 0.35 * space && min(wa, wb) / max(wa, wb) >= 0.6
+                       && abs(other.cx - hole.cx) <= 0.45 * space && min(wa, wb) / max(wa, wb) >= 0.6
                }) {
                 let other = holes[j]
                 used.insert(j)

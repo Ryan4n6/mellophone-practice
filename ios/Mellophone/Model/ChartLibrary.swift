@@ -1,5 +1,6 @@
 import Foundation
 import OSLog
+import UniformTypeIdentifiers
 
 /// One PDF the student has brought in.
 struct Chart: Identifiable, Hashable {
@@ -143,6 +144,71 @@ final class ChartLibrary: ObservableObject {
         FileLog.write("[CHARTS] added \(source.lastPathComponent), \(charts.count) held")
         #endif
         return Chart(url: destination)
+    }
+
+    // MARK: - Pictures (#98)
+
+    /// A picked file that is a picture of the page and not a PDF.
+    static func isPicture(_ url: URL) -> Bool {
+        UTType(filenameExtension: url.pathExtension)?.conforms(to: .image) ?? false
+    }
+
+    /// A picked file's bytes, fetched the way `add(from:)` fetches a PDF: a
+    /// picture in OneDrive may not be on the phone yet either.
+    static func data(of source: URL) throws -> Data {
+        let scoped = source.startAccessingSecurityScopedResource()
+        defer { if scoped { source.stopAccessingSecurityScopedResource() } }
+        var coordinationError: NSError?
+        var result: Result<Data, Error>?
+        NSFileCoordinator().coordinate(readingItemAt: source, options: [], error: &coordinationError) { resolved in
+            result = Result { try Data(contentsOf: resolved) }
+        }
+        if let coordinationError { throw coordinationError }
+        guard let result else { throw CocoaError(.fileReadUnknown) }
+        return try result.get()
+    }
+
+    /// Keep a chart that was made here: the PDF `PicturePages` built from
+    /// the student's pictures. The same rule as a picked file, a name already
+    /// here is replaced.
+    @discardableResult
+    func add(pdf: Data, named name: String) throws -> Chart {
+        try files.createDirectory(at: directory, withIntermediateDirectories: true)
+        // Never over a chart that is already there: a photo called "Fight
+        // Song" must not replace the director's PDF of the same name.
+        let destination = directory.appendingPathComponent(unusedName(Self.fileName(name))).appendingPathExtension("pdf")
+        do {
+            try pdf.write(to: destination, options: .atomic)
+        } catch {
+            Log.store.error("[CHARTS] could not keep \(destination.lastPathComponent, privacy: .public): \(error.localizedDescription, privacy: .public)")
+            throw error
+        }
+        reload()
+        Log.store.info("[CHARTS] added \(destination.lastPathComponent, privacy: .public) from pictures, \(pdf.count, privacy: .public) bytes, \(self.charts.count, privacy: .public) held")
+        #if DEBUG
+        FileLog.write("[CHARTS] added \(destination.lastPathComponent) from pictures, \(pdf.count) bytes")
+        #endif
+        return Chart(url: destination)
+    }
+
+    /// A name with nothing in it a file name cannot hold. A student types
+    /// this, and "Show 1/2" would otherwise be a folder called "Show 1".
+    static func fileName(_ name: String) -> String {
+        let cleaned = name.map { "/:\\".contains($0) || $0.isNewline ? " " : String($0) }.joined()
+            .trimmingCharacters(in: .whitespaces)
+        let short = String(cleaned.prefix(80)).trimmingCharacters(in: CharacterSet(charactersIn: ". "))
+        return short.isEmpty ? "Chart" : short
+    }
+
+    /// A name no chart here has: the name, then "name 2", "name 3". Photos
+    /// carry no file name, so a second photographed part would otherwise
+    /// replace the first without a word.
+    func unusedName(_ base: String) -> String {
+        let taken = Set(charts.map { $0.title.lowercased() })
+        guard taken.contains(base.lowercased()) else { return base }
+        var number = 2
+        while taken.contains("\(base) \(number)".lowercased()) { number += 1 }
+        return "\(base) \(number)"
     }
 
     func remove(_ chart: Chart) {

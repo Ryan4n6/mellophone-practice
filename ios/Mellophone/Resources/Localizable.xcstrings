@@ -1313,6 +1313,22 @@
         }
       }
     },
+    "Add": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agregar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajouter"
+          }
+        }
+      }
+    },
     "Add a chart": {
       "localizations": {
         "es": {
@@ -1325,6 +1341,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ajouter une partition"
+          }
+        }
+      }
+    },
+    "Add your part and hear how it goes: the PDF your director exported, an ePrint, a scan, or a photo of the page. For a photo, lay the page flat in good light and fill the picture with the music.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agrega tu parte y escucha cómo suena: el PDF que exportó tu director, un ePrint, un escaneo o una foto de la página. Para una foto, pon la página plana, con buena luz, y llena la imagen con la música."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajoute ta partie et écoute ce que ça donne : le PDF exporté par ton chef, un ePrint, un scan ou une photo de la page. Pour une photo, pose la page à plat, sous une bonne lumière, et remplis l'image avec la musique."
           }
         }
       }
@@ -1489,6 +1521,22 @@
         }
       }
     },
+    "Cancel": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancelar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Annuler"
+          }
+        }
+      }
+    },
     "Card %lld of %lld, bars %lld to %lld": {
       "localizations": {
         "es": {
@@ -1549,6 +1597,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Vérifier une note"
+          }
+        }
+      }
+    },
+    "Choose a file": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elegir un archivo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choisir un fichier"
+          }
+        }
+      }
+    },
+    "Choose photos": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elegir fotos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choisir des photos"
           }
         }
       }
@@ -1699,18 +1779,18 @@
         }
       }
     },
-    "Could not find a staff in this PDF. A photo of a printed page is not read yet; the PDF or the ePrint is.": {
+    "Could not find a staff on this page. If it is a photo, lay the page flat in good light, fill the picture with the music, hold still and take it again.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "No se encontró ningún pentagrama en este PDF. Todavía no lee fotos de páginas impresas; el PDF o el ePrint sí."
+            "value": "No se encontró ningún pentagrama en esta página. Si es una foto, pon la página plana, con buena luz, llena la imagen con la música, no te muevas y tómala de nuevo."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aucune portée trouvée dans ce PDF. L'app ne lit pas encore les photos de pages imprimées ; le PDF ou l'ePrint, si."
+            "value": "Aucune portée trouvée sur cette page. Si c'est une photo, pose la page à plat, sous une bonne lumière, remplis l'image avec la musique, ne bouge pas et reprends-la."
           }
         }
       }
@@ -2867,6 +2947,54 @@
         }
       }
     },
+    "My part": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mi parte"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ma partie"
+          }
+        }
+      }
+    },
+    "Name": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nombre"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nom"
+          }
+        }
+      }
+    },
+    "Name this chart": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ponle nombre a esta partitura"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Donne un nom à cette partition"
+          }
+        }
+      }
+    },
     "No fingering": {
       "localizations": {
         "es": {
@@ -3039,22 +3167,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ouvrir Réglages"
-          }
-        }
-      }
-    },
-    "Open the PDF of your part and hear how it goes: the PDF your director exported, an ePrint, or a clean scan. A phone photo of the page is not read yet.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Abre el PDF de tu parte y escucha cómo suena: el PDF que exportó tu director, un ePrint o un escaneo limpio. Todavía no lee fotos tomadas con el teléfono."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ouvre le PDF de ta partie et écoute ce que ça donne : le PDF exporté par ton chef, un ePrint ou un scan propre. L'app ne lit pas encore les photos prises au téléphone."
           }
         }
       }
@@ -3359,6 +3471,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Lecture de la partition"
+          }
+        }
+      }
+    },
+    "Reading the picture": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leyendo la imagen"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lecture de l'image"
           }
         }
       }
@@ -4259,18 +4387,18 @@
         }
       }
     },
-    "This PDF has no music in it the app can find. It reads the PDF a notation program made, an ePrint, or a clean scan of a printed page.": {
+    "This file has no music in it the app can find. It reads the PDF a notation program made, an ePrint, a scan, or a photo of a printed page.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Este PDF no tiene música que la app pueda encontrar. Lee el PDF que hizo un programa de notación, un ePrint o un escaneo limpio de una página impresa."
+            "value": "Este archivo no tiene música que la app pueda encontrar. Lee el PDF que hizo un programa de notación, un ePrint, un escaneo o una foto de una página impresa."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ce PDF ne contient aucune musique que l'app puisse trouver. Elle lit le PDF d'un logiciel de notation, un ePrint ou un scan propre d'une page imprimée."
+            "value": "Ce fichier ne contient aucune musique que l'app puisse trouver. Elle lit le PDF d'un logiciel de notation, un ePrint, un scan ou une photo d'une page imprimée."
           }
         }
       }

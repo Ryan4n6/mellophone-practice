@@ -1012,9 +1012,11 @@ final class PartModel: ObservableObject {
         // read, not to go and find the notation program's file: a student
         // handed an ePrint has no other way to get it.
         case .noReadableNotation:
-            return String(localized: "This PDF has no music in it the app can find. It reads the PDF a notation program made, an ePrint, or a clean scan of a printed page.")
+            return String(localized: "This file has no music in it the app can find. It reads the PDF a notation program made, an ePrint, a scan, or a photo of a printed page.")
+        // A photo is read now (#98), so this is the sentence a bad photo
+        // gets, and it says how to take a better one.
         case .noStaffFound:
-            return String(localized: "Could not find a staff in this PDF. A photo of a printed page is not read yet; the PDF or the ePrint is.")
+            return String(localized: "Could not find a staff on this page. If it is a photo, lay the page flat in good light, fill the picture with the music, hold still and take it again.")
         case .cannotOpenFile, .none:
             return String(localized: "Could not open that file. If it lives in OneDrive, mark it Available Offline there and try again.")
         }

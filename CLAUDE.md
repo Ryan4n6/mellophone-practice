@@ -35,7 +35,8 @@ The web app has no build, no bundler and no package manager. It has one check sc
 - Check the fingering derivation: `node scripts/check-instruments.js`. Same published trumpet, Single F Horn, euphonium and tuba charts `InstrumentTests` and `TubaTests` use on the iOS side, plus the stored `NOTES` table and each horn's slice of it. Run it after touching `NOTES`, `SCALES`, `INSTRUMENTS` or `fingeringFor`.
 - Check the metronome: `node scripts/check-metronome.js` (#56). Runs the scheduler out of `index.html` against an audio clock it controls and a timer that wakes late, and asserts every click lands on `anchor + i * period`.
 - Check the tuner and note check: `node scripts/check-pitch.js` (#57). The iOS `NoteCheckTests` ported: the detector calibrated against tones made in the script, the verdicts and words, `HeldPitch` against the real macOS alert sounds (via `afconvert`, skipped loudly elsewhere), and the scope. About ten seconds.
-- Check the chart reader and player: `node scripts/check-score.js` (#58). Runs the reader block and the part code out of `index.html` on every chart in `scripts/score-golden/` and expects, line for line, what the iOS reader and timeline print for it: every event, line, bar, tempo, repeat, the play order, the whole part's timeline and the loudness of its first rendered chunks. Sam's charts are checked too where they are on the machine, against goldens kept beside them in `Fixtures/local/golden/`. About 20 seconds.
+- Check the chart reader and player: `node scripts/check-score.js` (#58). Runs the reader block and the part code out of `index.html` on every chart in `scripts/score-golden/` and expects, line for line, what the iOS reader and timeline print for it: every event, line, bar, tempo, repeat, the play order, the whole part's timeline and the loudness of its first rendered chunks. Sam's charts are checked too where they are on the machine, against goldens kept beside them in `Fixtures/local/golden/`. A photo (`Fixtures/photo-*.png`, #98) is checked one step earlier: every stage of the flattener has to print what the Swift flattener printed, each picture as a sum over every pixel. About 30 seconds.
+- Check a picture of the page in a real browser: `node scripts/check-photo.js` (#98). The photo in `ios/MellophoneTests/Fixtures/` picked through the page's own file field in headless Chrome: named, flattened in the worker, compressed, kept in IndexedDB and opened, and expected to read bar for bar as the sample chart it is a photo of. Also two pictures as two pages, a name already taken, Cancel, a file that is not a picture, and a PDF through the same picker. About fifteen seconds. Run it after touching the charts card, `chartPicked`, the picture code or the PHOTO section of the reader block.
 - Remake the golden files: `bash scripts/score-golden/make-golden.sh`, which builds `scripts/score-golden/dump.swift` against the app's own Swift sources. Run it after changing the Swift reader or timeline and commit the goldens that move with that change; the web port then has to be made to match.
 - Check the languages: `node scripts/check-language.js` (#68). The note naming rule, the drill's Do Re Mi answers, every key the page asks for in both languages with its arguments, and every key shared with the iOS catalog holding the catalog's translation. Run it after adding any text to the page.
 - Check the horn drawings: `node scripts/check-glyphs.js` (#79). The website's `HORN_DRAWINGS` against `ios/Mellophone/Views/BrassGlyph.swift` and `Instrument.glyph`, read as text, number for number. Run it after touching a drawing on either side.
@@ -92,6 +93,7 @@ The iOS chart reader, ported, not reimagined. `PDFDocument` and `inflate` are th
 - Charts live in IndexedDB (`honk-charts`), the student's files, never uploaded. The sample is copied in once (`mello-sample-chart-seeded`), so removing it sticks.
 - Played on the WebAudio clock: each chunk is rendered a few bars ahead and started at its exact frame. The timer only renders.
 - "The page" is the director's PDF drawn on a canvas (`renderPageCanvas`, TrueType outlines read from the file) and cut into lines as the iOS card view cuts them (`lineStrip`), with every head of the slot sounding boxed. A chart in a font that is not TrueType shows note names instead. There are no sideways cards and no printed lyre cards on the web.
+- A picture of the page is a chart too (#98): the file field takes `image/*` and several files, which is what makes a phone offer its library and its camera. `pictureGray` has the browser decode it, `photoPage` (in the reader block, run in a worker of its own) flattens it and settles its ink level, `picturePdf` writes the page as a lossless gray picture in a PDF this file's own parser reads, and the reader reads that as it reads a scan. The PHOTO section of the reader block is `PhotoFlattener.swift`, `PhotoLevels.swift` and `PicturePages.swift` line for line, and `check-score.js` holds it to them pixel for pixel, so the three per-pixel loops use `| 0` where Swift divides whole numbers and call nothing (in node, a `Math.trunc` in the lighting loop took a 12 megapixel photo from half a second to twenty-one). Pictures picked together are one chart, asked for a name in the card (`chartNaming`), never in a browser dialog.
 - Preferences: `mello-part-tempo`, `mello-part-count-in`, `mello-part-view` (`music` or `names`), `mello-part-room` (`dry`, `room`, `hall`), the iOS names.
 
 ### Languages and text size (#68)
@@ -292,6 +294,21 @@ are taken and a sixth becomes a "More" list.
   is the answer (`RasterReaderTests`), and against the ePrint. Digit templates
   are baked by `scripts/make-digit-templates.swift`, never drawn from the
   device's fonts.
+- **A photo of the page is flattened, then read as a scan** (#98,
+  `Import/PhotoFlattener.swift`, `PhotoLevels.swift`, `PicturePages.swift`).
+  "Add a chart" takes image files and the Photos library (`PhotosPicker`: no
+  permission, the app never sees the library); pictures picked together are
+  the pages of one chart. The flattened page is what is kept, lossless, and
+  the reader does not know it was a photo. The ink level is settled by
+  reading the page at five levels and keeping the one most agree with. Every
+  number in it was measured on SIMULATED photos (`PhotoSimulator`, in the
+  tests); no real phone photo has been through it, and `ios/README.md` has
+  the table and what does not read (small pictures, small photos at an
+  angle, heavy blur). Check a change with `PhotoReaderTests`, then
+  `make-golden.sh` and `check-score.js`: the website runs a port held to
+  this one pixel for pixel, so a change to either flattener is a change to
+  both. `ChartLibrary.add(pdf:named:)` never writes over a chart that is
+  there.
 - **A hand clap is an x notehead, read for its rhythm and played as a clap**
   (#53, `ScoreEvent.isClap`, `Audio/ClapSound.swift`). It has no pitch: no
   fingering, never moved to the horn's pitch, nothing to check. Ask

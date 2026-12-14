@@ -16,9 +16,17 @@
 // machine (ios/MellophoneTests/Fixtures/local/, never committed), are checked
 // the same way against goldens in that folder; elsewhere they are skipped,
 // and it says so.
+//
+// A photo of a page (#98) is checked the same way, one step earlier: the
+// photo in Fixtures/photo-*.png goes through the page's flattener, and every
+// stage (the light, the staff spacing, each staff's curve, the flattened
+// page, the ink level the vote kept) has to print what the Swift flattener
+// printed, each picture as a sum over every pixel. Then the page is made into
+// a PDF by the page's own writer and read like any other chart.
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const zlib = require('zlib');
 
 const ROOT = path.join(__dirname, '..');
 const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
@@ -31,7 +39,7 @@ vm.createContext(ctx);
 // the way the browser has them once loadChartReader has run.
 vm.runInContext(page + '\n;globalThis.__page = { NOTES };', ctx);
 vm.runInContext(reader, ctx);
-const api = vm.runInContext('({ readScore, playOrderRuns, makeTimeline, timelineChunks, timelineSlotAt, timelineMeasureAt, timelineBeatAt, renderSequence, PDFDocument, readPageGeometry })', ctx);
+const api = vm.runInContext('({ readScore, playOrderRuns, makeTimeline, timelineChunks, timelineSlotAt, timelineMeasureAt, timelineBeatAt, renderSequence, PDFDocument, readPageGeometry, photoEvenLight, photoLineAndSpace, photoFollowStaves, flattenPhoto, settlePhotoLevels, picturePdf })', ctx);
 
 const f = v => v.toFixed(4);
 const sd = x => Number.isInteger(x) ? x.toFixed(1) : String(x);
@@ -79,6 +87,62 @@ function dump(bytes, name) {
   return out;
 }
 
+// An 8 bit gray PNG, not interlaced, to its pixels: the one kind the photo
+// fixtures are. The file's own values, with no colour management between.
+function grayPng(bytes) {
+  if (bytes.readUInt32BE(0) !== 0x89504e47) throw new Error('not a PNG');
+  let at = 8, width = 0, height = 0;
+  const data = [];
+  while (at < bytes.length) {
+    const length = bytes.readUInt32BE(at), type = bytes.toString('latin1', at + 4, at + 8);
+    const body = bytes.subarray(at + 8, at + 8 + length);
+    if (type === 'IHDR') {
+      width = body.readUInt32BE(0); height = body.readUInt32BE(4);
+      if (body[8] !== 8 || body[9] !== 0 || body[12] !== 0) throw new Error(`a photo fixture must be 8 bit gray, not interlaced (depth ${body[8]}, colour type ${body[9]}, interlace ${body[12]})`);
+    } else if (type === 'IDAT') data.push(body);
+    at += 12 + length;
+  }
+  const raw = zlib.inflateSync(Buffer.concat(data));
+  const pixels = new Uint8Array(width * height);
+  for (let y = 0; y < height; y++) {
+    const filter = raw[y * (width + 1)], row = y * (width + 1) + 1, out = y * width;
+    for (let x = 0; x < width; x++) {
+      const a = x ? pixels[out + x - 1] : 0, b = y ? pixels[out - width + x] : 0, c = x && y ? pixels[out - width + x - 1] : 0;
+      let predicted = 0;
+      if (filter === 1) predicted = a;
+      else if (filter === 2) predicted = b;
+      else if (filter === 3) predicted = (a + b) >> 1;
+      else if (filter === 4) { const p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c); predicted = pa <= pb && pa <= pc ? a : pb <= pc ? b : c; }
+      pixels[out + x] = (raw[row + x] + predicted) & 255;
+    }
+  }
+  return { width, height, pixels };
+}
+
+// What dump.swift prints for a photo: the flattener's stages, then the chart.
+function photoDump(bytes, name) {
+  const sum = pixels => { let h = 2166136261; for (let i = 0; i < pixels.length; i++) h = Math.imul(h ^ pixels[i], 16777619) >>> 0; return h.toString(16).padStart(8, '0'); };
+  const g = v => v.toFixed(6);
+  const gray = grayPng(bytes);
+  const out = [`P photo ${gray.width} ${gray.height} ${sum(gray.pixels)}`];
+  const lit = api.photoEvenLight(gray);
+  out.push(`P light even ${lit.even ? 1 : 0} black ${lit.black} white ${lit.white} ${sum(lit.image.pixels)} ${sum(lit.soft.pixels)}`);
+  const unit = api.photoLineAndSpace(lit.image);
+  if (unit) {
+    out.push(`P unit line ${unit.line} space ${unit.space}`);
+    for (const staff of api.photoFollowStaves(lit.image, unit.line, unit.space)) {
+      out.push(`P staff curve ${staff.curve.map(g).join(',')} spacing ${staff.spacing.map(g).join(',')} x ${g(staff.xa)}..${g(staff.xb)} ends ${g(staff.left)}..${g(staff.right)} bend ${g(staff.bend)} miss ${staff.miss.length} ${g(staff.miss.reduce((a, b) => a + b, 0))}`);
+    }
+  } else out.push('P unit none');
+  const flat = api.flattenPhoto(gray, null);
+  out.push(`P flat ${flat.image.width} ${flat.image.height} space ${flat.space === null ? '-' : f(flat.space)} staves ${flat.staves} changed ${flat.changed ? 1 : 0} ${sum(flat.image.pixels)}`);
+  const settled = api.settlePhotoLevels(flat);
+  out.push(`P cut ${settled.cut} ${sum(settled.page.image.pixels)}`);
+  // The browser compresses a page before the writer is called; so does this.
+  const page = { image: settled.page.image, space: settled.page.space, deflated: new Uint8Array(zlib.deflateSync(Buffer.from(settled.page.image.pixels))) };
+  return out.concat(dump(api.picturePdf([page]), name));
+}
+
 // The loudness lines compare within a hair: the two renderers agree to 1e-12
 // on every sample, which can still tip the ninth decimal of a sum.
 function same(a, b) {
@@ -92,7 +156,7 @@ function check(pdf, golden) {
   charts++;
   const started = Date.now();
   const want = fs.readFileSync(golden, 'utf8').trimEnd().split('\n');
-  const got = dump(new Uint8Array(fs.readFileSync(pdf)), path.basename(pdf));
+  const got = /\.png$/.test(pdf) ? photoDump(fs.readFileSync(pdf), path.basename(pdf)) : dump(new Uint8Array(fs.readFileSync(pdf)), path.basename(pdf));
   const seconds = ((Date.now() - started) / 1000).toFixed(1);
   const n = Math.max(want.length, got.length);
   let bad = 0, first = -1;
@@ -109,6 +173,8 @@ const GOLDEN = path.join(__dirname, 'score-golden');
 const FIX = path.join(ROOT, 'ios', 'MellophoneTests', 'Fixtures');
 const sources = new Map(fs.readdirSync(FIX).filter(n => n.endsWith('.pdf')).map(n => [n.replace(/\.pdf$/, '').replace(/ /g, '_'), path.join(FIX, n)]));
 sources.set('Sample_Chart_-_Band_Room_March', path.join(ROOT, 'ios', 'Mellophone', 'Resources', 'Sample Chart - Band Room March.pdf'));
+// Photos of a page (#98), each a PNG so every decoder gives the same pixels.
+for (const n of fs.readdirSync(FIX).filter(n => /^photo-.*\.png$/.test(n))) sources.set(n.replace(/\.png$/, ''), path.join(FIX, n));
 
 console.log('our charts');
 for (const g of fs.readdirSync(GOLDEN).filter(n => n.endsWith('.txt')).sort()) {

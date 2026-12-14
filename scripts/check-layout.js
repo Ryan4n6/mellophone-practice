@@ -83,6 +83,16 @@ const MEASURE = `(() => {
             const m = await chrome.evaluate(MEASURE);
             check(m.page <= width, `${where}: ${name} tab fits`, `page ${m.page} wide; ${m.offenders.join(', ')}`);
           }
+          // The row that asks a chart made from pictures for its name
+          // (#98): a field and two buttons, hidden until pictures are picked,
+          // so it is shown here with a long name in it.
+          await chrome.evaluate(`document.querySelectorAll('.tab')[1].click(); window.scrollTo(0, 0);
+            document.getElementById('chartNaming').hidden = false;
+            document.getElementById('chartName').value = 'Fight Song for the homecoming game, mellophone 2'; true`);
+          await sleep(80);
+          const naming = await chrome.evaluate(MEASURE);
+          check(naming.page <= width, `${where}: the chart naming row fits`, `page ${naming.page} wide; ${naming.offenders.join(', ')}`);
+          await chrome.evaluate(`document.getElementById('chartNaming').hidden = true; true`);
           await chrome.evaluate(`document.querySelectorAll('.tab')[0].click(); document.querySelector('.tune-btn').click(); true`);
           await sleep(200);
           const m = await chrome.evaluate(MEASURE);

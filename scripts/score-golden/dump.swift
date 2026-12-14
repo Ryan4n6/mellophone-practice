@@ -6,14 +6,50 @@
 // expects them to match. Nothing here ships.
 //
 //   dump <file.pdf>               the score, then the part's timeline
+//   dump <photo.png>              what the flattener makes of a photo (#98),
+//                                 then the chart it becomes, as above
 //   GEOM=<page> dump <file.pdf>   one page's glyphs and paths
 import AVFoundation
 import CoreGraphics
 import Foundation
 
-let url = URL(fileURLWithPath: CommandLine.arguments[1])
+var url = URL(fileURLWithPath: CommandLine.arguments[1])
 let env = ProcessInfo.processInfo.environment
 func f(_ d: Double) -> String { String(format: "%.4f", d) }
+
+// A photo of a page (#98). Every stage of the flattener is printed, so a port
+// that drifts says where: the light, the staff spacing, each staff's curve,
+// the flattened page and the page at the ink level the vote kept, each
+// picture as a sum over every pixel (FNV-1a). Then the photo is made into the
+// chart the app would keep and read like any other.
+if url.pathExtension.lowercased() != "pdf" {
+    func sum(_ pixels: [UInt8]) -> String {
+        var h: UInt32 = 2_166_136_261
+        for b in pixels { h = (h ^ UInt32(b)) &* 16_777_619 }
+        return String(format: "%08x", h)
+    }
+    func g(_ d: Double) -> String { String(format: "%.6f", d) }
+    let data = try! Data(contentsOf: url)
+    guard let gray = PicturePages.gray(from: data) else { print("ERROR notAPicture"); exit(0) }
+    print("P photo \(gray.width) \(gray.height) \(sum(gray.pixels))")
+    let lit = PhotoFlattener.evenLight(gray)
+    print("P light even \(lit.even ? 1 : 0) black \(lit.black) white \(lit.white) \(sum(lit.image.pixels)) \(sum(lit.soft.pixels))")
+    if let unit = PhotoFlattener.lineAndSpace(lit.image) {
+        print("P unit line \(unit.line) space \(unit.space)")
+        for staff in PhotoFlattener.followStaves(lit.image, line: unit.line, space: unit.space) {
+            print("P staff curve \(staff.curve.map(g).joined(separator: ",")) spacing \(staff.spacing.map(g).joined(separator: ",")) x \(g(staff.xa))..\(g(staff.xb)) ends \(g(staff.left))..\(g(staff.right)) bend \(g(staff.bend)) miss \(staff.miss.count) \(g(staff.miss.reduce(0, +)))")
+        }
+    } else {
+        print("P unit none")
+    }
+    let flat = PhotoFlattener.flatten(gray, focal: PicturePages.focal(of: data))
+    print("P flat \(flat.image.width) \(flat.image.height) space \(flat.space.map(f) ?? "-") staves \(flat.staves) changed \(flat.changed ? 1 : 0) \(sum(flat.image.pixels))")
+    let settled = PhotoLevels.settle(flat)
+    print("P cut \(settled.cut) \(sum(settled.page.image.pixels))")
+    guard let pdf = PicturePages.pdf([settled.page]) else { print("ERROR noPage"); exit(0) }
+    url = FileManager.default.temporaryDirectory.appendingPathComponent("dump-\(UUID().uuidString).pdf")
+    try! pdf.write(to: url)
+}
 
 if let spec = env["GEOM"] {
     let doc = CGPDFDocument(url as CFURL)!

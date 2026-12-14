@@ -892,6 +892,19 @@ body.sheet-open { overflow: hidden; }
 .chart-remove.confirm { color: var(--red); font-weight: 700; }
 .chart-message { font-size: 0.75rem; color: var(--red); margin: 4px 0; }
 .chart-message:empty { display: none; }
+.chart-message.working { color: var(--text-dim); }
+.chart-naming { margin: 8px 0 10px; }
+.chart-naming label { display: block; font-size: 0.8125rem; color: var(--text-dim); margin-bottom: 6px; }
+/* Wraps before it can be wider than a phone: the field takes a line of its
+   own when the three do not fit, and min-width lets it shrink first. */
+.chart-naming-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.chart-naming-row input {
+  flex: 1 1 160px; min-width: 0; padding: 12px; border-radius: 10px; border: 1px solid var(--card-border);
+  background: var(--surface); color: var(--text); font-size: 1rem; font-family: inherit;
+}
+.chart-naming-row input:focus { outline: none; border-color: var(--gold); }
+.chart-naming-row .btn { flex: 1 1 auto; }
+.chart-add.busy { opacity: 0.5; pointer-events: none; }
 .chart-add { width: 100%; height: 46px; cursor: pointer; }
 #checkSheet { z-index: 20; }
 .chart-inner { display: flex; flex-direction: column; min-height: 100%; }
@@ -1282,11 +1295,25 @@ body.arcade .scale-item { padding: 12px 14px; }
     <!-- Your Charts (#58), at the top of Scales as on iOS (#19). -->
     <div class="card" id="chartsCard">
       <h2>Your Charts</h2>
-      <p class="scale-desc">Open the PDF of your part and hear how it goes: the PDF your director exported, an ePrint, or a clean scan. A phone photo of the page is not read yet. Your charts stay in this browser and are never uploaded.</p>
+      <p class="scale-desc">Add your part and hear how it goes: the PDF your director exported, an ePrint, a scan, or a photo of the page. For a photo, lay the page flat in good light and fill the picture with the music. Your charts stay in this browser and are never uploaded.</p>
       <div id="chartList"></div>
       <p class="chart-message" id="chartMessage"></p>
-      <label class="btn btn-primary chart-add">&#xFF0B; Add a chart
-        <input type="file" accept="application/pdf,.pdf" hidden onchange="chartPicked(this)">
+      <!-- A chart made from pictures has no file name worth keeping (a phone
+           calls every photo IMG_ and a number), so it is asked for, here and
+           not in a browser dialog, which blocks the page (#98). -->
+      <div class="chart-naming" id="chartNaming" hidden>
+        <label for="chartName">Name this chart</label>
+        <div class="chart-naming-row">
+          <input type="text" id="chartName" maxlength="80" autocomplete="off" autocapitalize="words" placeholder="Name" onkeydown="if (event.key === 'Enter') chartNamed(true)">
+          <button class="btn btn-primary" onclick="chartNamed(true)">Add</button>
+          <button class="btn btn-secondary" onclick="chartNamed(false)">Cancel</button>
+        </div>
+      </div>
+      <!-- image/* is what makes a phone offer its photo library and its
+           camera beside its files; several pictures are the pages of one
+           chart. -->
+      <label class="btn btn-primary chart-add" id="chartAdd">&#xFF0B; Add a chart
+        <input type="file" accept="application/pdf,.pdf,image/*" multiple hidden onchange="chartPicked(this)">
       </label>
     </div>
     <!-- The chosen scale sits ABOVE the list (#92). It was under it, which was
@@ -4379,7 +4406,7 @@ function findHoles(bitmap, staves, maximumArea) {
       const j = holes.findIndex((other, j) => {
         const wa = hole.x1 - hole.x0 + 1, wb = other.x1 - other.x0 + 1;
         return !used.has(j) && j !== i && other.y0 > hole.y1 && other.y0 - hole.y1 <= thickness + 1
-          && (other.y1 - other.y0 + 1) <= 0.55 * space && Math.abs(holeCx(other) - holeCx(hole)) <= 0.35 * space && Math.min(wa, wb) / Math.max(wa, wb) >= 0.6;
+          && (other.y1 - other.y0 + 1) <= 0.55 * space && Math.abs(holeCx(other) - holeCx(hole)) <= 0.45 * space && Math.min(wa, wb) / Math.max(wa, wb) >= 0.6;
       });
       if (j >= 0) {
         const other = holes[j];
@@ -5179,6 +5206,1136 @@ function residueBlobs(clean, heads, strokes, stems, barlines, staves, depth) {
     out.push({ blob, label, staff, w: blob.width / space, h: blob.height / space, fill: blob.count / (blob.width * blob.height),
       depth: deepest / space, holes: holes / (space * space), step: (staff.bottom - cy) / (space / 2) });
   });
+  return out;
+}
+
+// ===================== A PHOTO OF THE PAGE (#98) =====================
+// PhotoFlattener.swift, PhotoLevels.swift and PicturePages.swift, ported the
+// way the rest of this block is: the same arithmetic in the same order, so a
+// photo comes out the same page here as on a phone. Swift's Int division is
+// Math.trunc, its rounded() is swiftRound, its median is the upper middle of
+// a sort. scripts/check-score.js holds it to the Swift on a photo kept in
+// ios/MellophoneTests/Fixtures, pixel for pixel, so a change to one side is a
+// change to both.
+//
+// What it is for: the picture reader above wants level staff lines and even
+// paper. A phone photo is turned, tilted, curled and lit from one side. So a
+// photo is drawn again on the staves' own grid before it is kept, and the
+// reader then reads it as it reads a scan. A gray picture is
+// { width, height, pixels }, pixels a Uint8Array, 0 black.
+const PHOTO_INK_LEVEL = 160;          // the reader's threshold: darker is ink
+const PHOTO_INK_SHARE = 0.6;
+const PHOTO_LINE_THICKNESS = 0.125;
+const PHOTO_USUAL_FOCAL = 0.72;       // a phone's main camera, focal length over the long side
+const PHOTO_FIND_SHARPEN = 1.5;
+const PHOTO_FIND_REACH = 800;
+const PHOTO_PAPER_SHARE = 0.75;
+const PHOTO_PAGE_SPACE = 24;          // pixels to a staff space on the page that is kept
+const PHOTO_COARSEST_SPACE = 16;
+const PHOTO_SIDE_MARGIN = 3, PHOTO_TOP_MARGIN = 10, PHOTO_BOTTOM_MARGIN = 7;
+const PHOTO_CUTS = [110, 135, 160, 185, 210];
+const PICTURE_LONGEST_SIDE = 4032;
+const PICTURE_SPACE_POINTS = 5;
+
+function photoMedian(values) {
+  if (!values.length) return 0;
+  return Float64Array.from(values).sort()[Math.trunc(values.length / 2)];
+}
+
+// A least squares polynomial through the kept points, lowest power first, by
+// the normal equations and elimination with pivoting. Always four numbers.
+function photoLeastSquares(xs, ys, keep, degree) {
+  const n = degree + 1;
+  const a = [];
+  for (let r = 0; r < n; r++) a.push(new Float64Array(n + 1));
+  const powers = new Float64Array(2 * n);
+  for (let i = 0; i < xs.length; i++) {
+    if (!keep[i]) continue;
+    powers[0] = 1;
+    for (let p = 1; p < 2 * n; p++) powers[p] = powers[p - 1] * xs[i];
+    for (let r = 0; r < n; r++) {
+      for (let c = 0; c < n; c++) a[r][c] += powers[r + c];
+      a[r][n] += powers[r] * ys[i];
+    }
+  }
+  for (let column = 0; column < n; column++) {
+    let pivot = column;
+    for (let r = column + 1; r < n; r++) if (Math.abs(a[r][column]) > Math.abs(a[pivot][column])) pivot = r;
+    if (pivot !== column) { const swap = a[pivot]; a[pivot] = a[column]; a[column] = swap; }
+    if (!(Math.abs(a[column][column]) > 1e-12)) continue;
+    for (let r = 0; r < n; r++) {
+      if (r === column) continue;
+      const f = a[r][column] / a[column][column];
+      if (f === 0) continue;
+      for (let c = column; c <= n; c++) a[r][c] -= f * a[column][c];
+    }
+  }
+  const out = [0, 0, 0, 0];
+  for (let r = 0; r < n; r++) if (Math.abs(a[r][r]) > 1e-12) out[r] = a[r][n] / a[r][r];
+  return out;
+}
+
+// ---- a staff followed across the photo ----
+// { curve[4], spacing[2], mid, half, xa, xb, missX, miss, left, right, bend }
+function photoStaff() {
+  return { curve: [0, 0, 0, 0], spacing: [0, 0], mid: 0, half: 1, xa: 0, xb: 0, missX: [], miss: [], left: 0, right: 0, bend: 0 };
+}
+function staffCubic(s, x) {
+  const t = (x - s.mid) / s.half;
+  return s.curve[0] + t * (s.curve[1] + t * (s.curve[2] + t * s.curve[3]));
+}
+function staffCubicSlope(s, x) {
+  const t = (x - s.mid) / s.half;
+  return (s.curve[1] + t * (2 * s.curve[2] + t * 3 * s.curve[3])) / s.half;
+}
+function staffMissed(s, x) {
+  const n = s.missX.length;
+  if (!n) return 0;
+  if (x <= s.missX[0]) return s.miss[0];
+  if (x >= s.missX[n - 1]) return s.miss[s.miss.length - 1];
+  let i = 0;
+  while (i + 2 < n && s.missX[i + 1] < x) i++;
+  const f = (x - s.missX[i]) / (s.missX[i + 1] - s.missX[i]);
+  return s.miss[i] + (s.miss[i + 1] - s.miss[i]) * f;
+}
+function staffSlopeAt(s, x) { return staffCubicSlope(s, x < s.xa ? s.xa : (x > s.xb ? s.xb : x)); }
+function staffCentreAt(s, x) {
+  if (x < s.xa) return staffCubic(s, s.xa) + staffMissed(s, s.xa) + staffCubicSlope(s, s.xa) * (x - s.xa);
+  if (x > s.xb) return staffCubic(s, s.xb) + staffMissed(s, s.xb) + staffCubicSlope(s, s.xb) * (x - s.xb);
+  return staffCubic(s, x) + staffMissed(s, x);
+}
+function staffGapAt(s, x) {
+  const c = x < s.xa ? s.xa : (x > s.xb ? s.xb : x);
+  return s.spacing[0] + s.spacing[1] * (c - s.mid) / s.half;
+}
+
+// ---- 0. the whole of it ----
+// { image, space (null when no staff was followed), staves, changed }
+function flattenPhoto(photo, focal = null) {
+  const lit = photoEvenLight(photo);
+  const asItCame = why => {
+    console.error(`[PHOTO] ${why} in a ${photo.width} x ${photo.height} picture, kept as it came`);
+    return { image: lit.even ? photo : lit.image, space: null, staves: 0, changed: !lit.even };
+  };
+  const unit = photoLineAndSpace(lit.image);
+  if (!unit) return asItCame('no staff spacing found');
+  const staves = photoFollowStaves(lit.image, unit.line, unit.space);
+  if (!staves.length) return asItCame(`no staff followed (line ${unit.line}, space ${unit.space})`);
+  const space = photoMedian(staves.map(s => staffGapAt(s, (s.xa + s.xb) / 2)));
+  // A scan or a screenshot: level, evenly lit and big enough already. Kept
+  // pixel for pixel, because drawing it again can only soften it.
+  if (lit.even && space >= PHOTO_COARSEST_SPACE && staves.every(s => s.bend <= 0.75)) {
+    console.info(`[PHOTO] ${staves.length} staves, level and evenly lit already, kept as it came`);
+    return { image: photo, space, staves: staves.length, changed: false };
+  }
+  const out = photoResample(lit.even ? photo : lit.soft, staves, focal === null ? PHOTO_USUAL_FOCAL : focal);
+  if (!out) return asItCame(`${staves.length} staves followed but they do not make a page`);
+  const total = out.image.pixels.length;
+  const counts = new Int32Array(256);
+  for (let i = 0; i < total; i++) counts[out.image.pixels[i]]++;
+  let black = 0, sum = 0;
+  const few = Math.trunc(total / 500);
+  while (black < 255 && sum + counts[black] < few) { sum += counts[black]; black++; }
+  const pageBlack = Math.min(black, lit.black), pageWhite = lit.even ? 255 : photoEnds(counts, total).white;
+  // Sharpened by how soft the staff lines measure, and not at all when they
+  // are sharp: sharpening a sharp photo notched the lines beside every x
+  // notehead and each clap read as a half note.
+  const contrast = photoLineContrast(out, pageBlack, pageWhite);
+  const amount = photoSharpening(contrast);
+  out.image.pixels = photoSharpen(out.image.pixels, out.image.width, out.image.height, Math.max(2, Math.trunc(out.space / 5)), amount);
+  const level = photoLineLevel(out, pageBlack, pageWhite);
+  const table = photoLevelTable(pageBlack, Math.trunc(level + PHOTO_PAPER_SHARE * (pageWhite - level)), level);
+  const px = out.image.pixels;
+  for (let i = 0; i < px.length; i++) px[i] = table[px[i]];
+  let worst = 0;
+  for (const s of staves) worst = Math.max(worst, s.bend);
+  console.info(`[PHOTO] flattened ${photo.width} x ${photo.height} to ${out.image.width} x ${out.image.height}: ${staves.length} staves, worst bend ${worst.toFixed(1)} px, ${out.space.toFixed(0)} px to a space, ink at ${Math.trunc(level)} between ${pageBlack} and ${pageWhite}, width ${out.widthCorrection.toFixed(3)}`);
+  return { image: out.image, space: out.space, staves: staves.length, changed: true };
+}
+
+// ---- 1. even light ----
+// Paper is the 90th percentile of each tile, smoothed by a median of its
+// neighbours, and every pixel is divided by the paper under it. Whole number
+// arithmetic throughout. `image` is sharpened hard and cut, and is only for
+// FINDING the staves; `soft` is what the page is made from.
+function photoEvenLight(photo) {
+  const w = photo.width, h = photo.height, px = photo.pixels;
+  if (!(w > 0 && h > 0)) return { image: photo, soft: photo, black: 0, white: 255, even: true };
+  const tile = Math.max(24, Math.trunc(Math.max(w, h) / 48));
+  const gx = Math.trunc((w + tile - 1) / tile), gy = Math.trunc((h + tile - 1) / tile);
+  const paper = new Int32Array(gx * gy).fill(255);
+  const histogram = new Int32Array(256);
+  for (let ty = 0; ty < gy; ty++) {
+    for (let tx = 0; tx < gx; tx++) {
+      histogram.fill(0);
+      const x0 = tx * tile, x1 = Math.min(w, x0 + tile), y0 = ty * tile, y1 = Math.min(h, y0 + tile);
+      for (let y = y0; y < y1; y++) {
+        const end = y * w + x1;
+        for (let i = y * w + x0; i < end; i++) histogram[px[i]]++;
+      }
+      const count = (x1 - x0) * (y1 - y0);
+      const target = count - Math.trunc(count / 10);
+      let sum = 0, level = 0;
+      while (level < 255 && sum + histogram[level] < target) { sum += histogram[level]; level++; }
+      paper[ty * gx + tx] = Math.max(1, level);
+    }
+  }
+  const smooth = paper.slice();
+  const around = new Int32Array(9);
+  for (let ty = 0; ty < gy; ty++) {
+    for (let tx = 0; tx < gx; tx++) {
+      let n = 0;
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          if (!(ty + dy >= 0 && ty + dy < gy && tx + dx >= 0 && tx + dx < gx)) continue;
+          around[n] = paper[(ty + dy) * gx + tx + dx];
+          n++;
+        }
+      }
+      for (let a = 1; a < Math.max(n, 1); a++) {
+        const v = around[a];
+        let b = a - 1;
+        while (b >= 0 && around[b] > v) { around[b + 1] = around[b]; b--; }
+        around[b + 1] = v;
+      }
+      smooth[ty * gx + tx] = around[Math.trunc(n / 2)];
+    }
+  }
+  let darkestPaper = 255;
+  if (smooth.length) { darkestPaper = smooth[0]; for (let i = 1; i < smooth.length; i++) if (smooth[i] < darkestPaper) darkestPaper = smooth[i]; }
+  const two = 2 * tile;
+  const colIndex = new Int32Array(w), colPart = new Int32Array(w);
+  for (let x = 0; x < w; x++) {
+    const n = 2 * x + 1 - tile;
+    let i = n >= 0 ? Math.trunc(n / two) : -1;
+    let part = n - i * two;
+    if (i < 0) { i = 0; part = 0; }
+    if (i >= gx - 1) { i = Math.max(0, gx - 2); part = gx > 1 ? two : 0; }
+    colIndex[x] = i;
+    colPart[x] = part;
+  }
+  let out = new Uint8Array(w * h).fill(255);
+  const counts = new Int32Array(256);
+  for (let y = 0; y < h; y++) {
+    const n = 2 * y + 1 - tile;
+    let j = n >= 0 ? Math.trunc(n / two) : -1;
+    let fy = n - j * two;
+    if (j < 0) { j = 0; fy = 0; }
+    if (j >= gy - 1) { j = Math.max(0, gy - 2); fy = gy > 1 ? two : 0; }
+    const j1 = Math.min(gy - 1, j + 1);
+    // Twelve million times for a phone photo, so no calls: every value here
+    // is a whole number under two thousand million, and `| 0` is Swift's
+    // Int division for those.
+    const row = y * w, square = two * two, upper = j * gx, lower = j1 * gx;
+    for (let x = 0; x < w; x++) {
+      const i = colIndex[x], fx = colPart[x], i1 = i + 1 < gx ? i + 1 : gx - 1;
+      const top = smooth[upper + i] * (two - fx) + smooth[upper + i1] * fx;
+      const bottom = smooth[lower + i] * (two - fx) + smooth[lower + i1] * fx;
+      let under = ((top * (two - fy) + bottom * fy) / square) | 0;
+      if (under < 1) under = 1;
+      let v = ((px[row + x] * 255 + (under >> 1)) / under) | 0;
+      if (v > 255) v = 255;
+      out[row + x] = v;
+      counts[v]++;
+    }
+  }
+  let dark = 0;
+  for (let v = 0; v <= 64; v++) dark += counts[v];
+  const even = darkestPaper >= 232 && dark >= Math.trunc((w * h) / 100);
+  if (even) return { image: photo, soft: photo, black: 0, white: 255, even: true };
+  const soft = { width: w, height: h, pixels: out };
+  const softEnds = photoEnds(counts, w * h);
+  out = photoSharpen(out, w, h, Math.max(2, Math.trunc(Math.max(w, h) / PHOTO_FIND_REACH)), PHOTO_FIND_SHARPEN);
+  counts.fill(0);
+  for (let i = 0; i < out.length; i++) counts[out[i]]++;
+  const ends = photoEnds(counts, w * h);
+  if (!(ends.white - ends.black >= 40)) {
+    return { image: { width: w, height: h, pixels: out }, soft, black: softEnds.black, white: softEnds.white, even: false };
+  }
+  const table = photoLevelTable(ends.black, ends.white, ends.black + (ends.white - ends.black) * PHOTO_INK_SHARE);
+  for (let i = 0; i < w * h; i++) out[i] = table[out[i]];
+  return { image: { width: w, height: h, pixels: out }, soft, black: softEnds.black, white: softEnds.white, even: false };
+}
+
+// Black is the level 1 pixel in 100 is darker than; white is the commonest
+// level of the bright half, which is the paper.
+function photoEnds(counts, pixels) {
+  let black = 0, sum = 0;
+  const few = Math.trunc(pixels / 100);
+  while (black < 255 && sum + counts[black] < few) { sum += counts[black]; black++; }
+  let white = 255, best = -1;
+  for (let v = 130; v <= 253; v++) {
+    const c = counts[v - 2] + counts[v - 1] + counts[v] + counts[v + 1] + counts[v + 2];
+    if (c >= best) { best = c; white = v; }
+  }
+  if (counts[255] + counts[254] >= best) white = 255;
+  return { black, white };
+}
+
+// The page with its ink level moved: what was `cut` becomes the reader's
+// level, so everything darker than `cut` is ink.
+function photoRecut(image, cut) {
+  if (!(cut !== PHOTO_INK_LEVEL && cut > 0 && cut < 255)) return image;
+  const table = new Uint8Array(256);
+  for (let v = 0; v < 256; v++) {
+    table[v] = v < cut ? Math.trunc(v * PHOTO_INK_LEVEL / cut)
+      : PHOTO_INK_LEVEL + Math.trunc((v - cut) * (255 - PHOTO_INK_LEVEL) / (255 - cut));
+  }
+  const pixels = image.pixels.slice();
+  for (let i = 0; i < pixels.length; i++) pixels[i] = table[pixels[i]];
+  return { width: image.width, height: image.height, pixels };
+}
+
+// The table that puts `level` at the reader's threshold: black to 0, `level`
+// to 160, paper to 255, straight lines between.
+function photoLevelTable(black, white, level) {
+  const table = new Uint8Array(256);
+  for (let v = 0; v < 256; v++) {
+    let mapped;
+    if (v < level) {
+      mapped = PHOTO_INK_LEVEL * (v - black) / (level - black);
+      if (!(mapped >= 0)) mapped = 0;
+      if (mapped > PHOTO_INK_LEVEL - 1) mapped = PHOTO_INK_LEVEL - 1;
+    } else {
+      mapped = PHOTO_INK_LEVEL + (255 - PHOTO_INK_LEVEL) * (v - level) / (white - level);
+      if (!(mapped >= PHOTO_INK_LEVEL)) mapped = PHOTO_INK_LEVEL;
+      if (mapped > 255) mapped = 255;
+    }
+    table[v] = Math.trunc(mapped);
+  }
+  return table;
+}
+
+// How far towards black the middle of a staff line gets, 0 to 1: the
+// measure of how soft the photo is.
+function photoLineContrast(page, black, white) {
+  const w = page.image.width, h = page.image.height, px = page.image.pixels;
+  if (!(white > black)) return 1;
+  const found = [];
+  for (const staff of page.lines) {
+    for (const row of staff.rows) {
+      const centre = swiftRound(row);
+      if (!(centre - 2 >= 0 && centre + 2 < h)) continue;
+      for (let x = Math.max(0, staff.x0); x <= Math.min(w - 1, staff.x1); x += 3) {
+        let darkest = 255;
+        for (let d = -2; d <= 2; d++) darkest = Math.min(darkest, px[(centre + d) * w + x]);
+        found.push((white - darkest) / (white - black));
+      }
+    }
+  }
+  if (!(found.length >= 50)) return 1;
+  return photoMedian(found);
+}
+
+function photoSharpening(contrast) { return contrast >= 0.9 ? 0 : Math.min(2.5, (0.9 - contrast) * 5); }
+
+// The ink level at which the level page's staff lines come out as thick as
+// an engraved line is: the highest level where the 40th percentile of the
+// lines' thickness is still an eighth of a space.
+function photoLineLevel(page, black, white) {
+  const w = page.image.width, h = page.image.height, px = page.image.pixels;
+  const range = white - black;
+  const low = black + 0.35 * range, high = black + 0.8 * range;
+  const target = Math.max(2, PHOTO_LINE_THICKNESS * page.space);
+  const reach = Math.trunc(0.4 * page.space);
+  const profiles = [];
+  for (const staff of page.lines) {
+    for (const row of staff.rows) {
+      const centre = swiftRound(row);
+      if (!(centre - reach - 1 >= 0 && centre + reach + 1 < h)) continue;
+      for (let x = Math.max(0, staff.x0); x <= Math.min(w - 1, staff.x1); x += 3) {
+        const profile = new Float64Array(2 * reach + 1);
+        for (let d = -reach; d <= reach; d++) profile[d + reach] = px[(centre + d) * w + x];
+        profiles.push(profile);
+      }
+    }
+  }
+  if (!(profiles.length >= 50)) return black + PHOTO_INK_SHARE * range;
+  const found = new Float64Array(profiles.length);
+  const thickness = level => {
+    found.fill(0);
+    for (let n = 0; n < profiles.length; n++) {
+      const profile = profiles[n];
+      let darkest = reach;
+      for (let d = reach - 2; d <= reach + 2; d++) if (profile[d] < profile[darkest]) darkest = d;
+      if (!(profile[darkest] < level)) continue;
+      let top = darkest, bottom = darkest;
+      while (top > 0 && profile[top - 1] < level) top--;
+      while (bottom < 2 * reach && profile[bottom + 1] < level) bottom++;
+      let size = bottom - top + 1;
+      if (top > 0) size += (level - profile[top]) / (profile[top - 1] - profile[top]) - 0.5; else size += 0.5;
+      if (bottom < 2 * reach) size += (level - profile[bottom]) / (profile[bottom + 1] - profile[bottom]) - 0.5; else size += 0.5;
+      found[n] = size;
+    }
+    found.sort();
+    return found[Math.trunc((found.length * 2) / 5)];
+  };
+  let level = low;
+  const step = Math.max(1, range / 64);
+  for (let candidate = low; candidate <= high; candidate += step) {
+    if (thickness(candidate) <= target) level = candidate;
+  }
+  return level;
+}
+
+// Unsharp masking against a box average, whole number sums. Always a new
+// array: the caller may still hold the old one.
+function photoSharpen(pixels, w, h, reach, amount) {
+  if (!(amount > 0 && w > 2 * reach + 1 && h > 2 * reach + 1)) return pixels.slice();
+  const across = new Int32Array(w * h);
+  for (let y = 0; y < h; y++) {
+    const base = y * w;
+    let sum = 0;
+    for (let x = 0; x <= reach; x++) sum += pixels[base + x];
+    for (let x = 0; x < w; x++) {
+      across[base + x] = sum;
+      if (x + reach + 1 < w) sum += pixels[base + x + reach + 1];
+      if (x - reach >= 0) sum -= pixels[base + x - reach];
+    }
+  }
+  const column = new Int32Array(w);
+  const out = new Uint8Array(w * h);
+  for (let y = 0; y <= reach; y++) for (let x = 0; x < w; x++) column[x] += across[y * w + x];
+  const columnsAt = new Int32Array(w);
+  for (let x = 0; x < w; x++) columnsAt[x] = Math.min(w - 1, x + reach) - Math.max(0, x - reach) + 1;
+  for (let y = 0; y < h; y++) {
+    const rows = Math.min(h - 1, y + reach) - Math.max(0, y - reach) + 1;
+    const row = y * w;
+    for (let x = 0; x < w; x++) {
+      const around = column[x] / (rows * columnsAt[x]);
+      const here = pixels[row + x];
+      let v = here + amount * (here - around);
+      if (v < 0) v = 0;
+      if (v > 255) v = 255;
+      out[row + x] = (v + 0.5) | 0;
+    }
+    if (y + reach + 1 < h) for (let x = 0; x < w; x++) column[x] += across[(y + reach + 1) * w + x];
+    if (y - reach >= 0) for (let x = 0; x < w; x++) column[x] -= across[(y - reach) * w + x];
+  }
+  return out;
+}
+
+// ---- 2. the staves ----
+// The commonest line thickness and the commonest space between two lines,
+// counted down every third column as paper, ink, paper runs of one size.
+function photoLineAndSpace(image) {
+  const w = image.width, h = image.height, px = image.pixels;
+  const black = new Int32Array(66), white = new Int32Array(403);
+  for (let x = 0; x < w; x += 3) {
+    let paperBefore = 0, inkBefore = 0, y = 0;
+    while (y < h) {
+      const ink = px[y * w + x] < PHOTO_INK_LEVEL;
+      let e = y;
+      while (e < h && (px[e * w + x] < PHOTO_INK_LEVEL) === ink) e++;
+      const length = e - y;
+      if (ink) {
+        inkBefore = length;
+      } else {
+        if (y > 0 && e < h && length >= 4 && length <= 400 && paperBefore > 0 && inkBefore > 0 && inkBefore <= 64 &&
+            2 * inkBefore <= length && Math.abs(length - paperBefore) <= Math.max(1, Math.trunc((3 * length) / 20))) {
+          white[length]++;
+          black[inkBefore]++;
+        }
+        paperBefore = y > 0 && e < h ? length : 0;
+      }
+      y = e;
+    }
+  }
+  let line = 1;
+  for (let i = 1; i <= 64; i++) if (black[i] > black[line]) line = i;
+  let gap = 0, best = 0;
+  for (let i = 5; i <= 400; i++) {
+    const c = white[i - 1] + white[i] + white[i + 1];
+    if (c > best) { best = c; gap = i; }
+  }
+  if (!(best >= 40)) return null;
+  return { line, space: gap + line };
+}
+
+// Each staff followed across the photo in strips: five line rows a strip,
+// joined strip to strip into chains, a cubic through each chain and a table
+// of what the cubic misses, then where the staff's lines end.
+function photoFollowStaves(image, line, space) {
+  const w = image.width, h = image.height, px = image.pixels;
+  const stripWidth = Math.max(8, Math.trunc((space * 5 + 2) / 4));
+  const strips = Math.trunc(w / stripWidth);
+  if (!(strips >= 8)) return [];
+  const spaceD = space;
+  const thickest = 2 * line + Math.trunc(stripWidth / 8) + 2;
+  const enough = Math.trunc((stripWidth + 1) / 2);
+  const rows = [];
+  const count = new Int32Array(h);
+  for (let s = 0; s < strips; s++) {
+    const x0 = s * stripWidth;
+    for (let y = 0; y < h; y++) {
+      let c = 0;
+      const end = y * w + x0 + stripWidth;
+      for (let i = y * w + x0; i < end; i++) if (px[i] < PHOTO_INK_LEVEL) c++;
+      count[y] = c;
+    }
+    const found = [];
+    let y = 0;
+    while (y < h) {
+      if (!(count[y] >= enough)) { y++; continue; }
+      let e = y, weight = 0, moment = 0;
+      while (e < h && count[e] >= enough) { weight += count[e]; moment += count[e] * e; e++; }
+      if (e - y <= thickest) found.push(moment / weight);
+      y = e;
+    }
+    rows.push(found);
+  }
+  const stripX = s => s * stripWidth + (stripWidth - 1) / 2;
+
+  // Five rows a staff's lines apart, each next one where the last two say.
+  const sections = [];
+  for (let s = 0; s < strips; s++) {
+    const c = rows[s];
+    sections.push([]);
+    if (!(c.length >= 5)) continue;
+    const found = [];
+    for (let i = 0; i < c.length - 4; i++) {
+      for (let j = i + 1; j < c.length; j++) {
+        const g = c[j] - c[i];
+        if (g > 1.65 * spaceD) break;
+        if (!(g >= 0.6 * spaceD)) continue;
+        const reach = Math.max(1.5, 0.15 * g);
+        const lines = [c[i], c[j], 0, 0, 0];
+        let ok = true;
+        for (let n = 2; n <= 4; n++) {
+          const want = lines[n - 1] + (lines[n - 1] - lines[n - 2]);
+          let nearest = -1, distance = reach;
+          for (let k = j + 1; k < c.length; k++) {
+            if (!(Math.abs(c[k] - want) <= distance)) continue;
+            distance = Math.abs(c[k] - want);
+            nearest = c[k];
+          }
+          if (nearest < 0) { ok = false; break; }
+          lines[n] = nearest;
+        }
+        if (!ok) continue;
+        const gap = (lines[4] - lines[0]) / 4;
+        const centre = (lines[0] + lines[1] + lines[2] + lines[3] + lines[4]) / 5;
+        let error = 0;
+        for (let n = 0; n < 5; n++) error = Math.max(error, Math.abs(lines[n] - (centre + (n - 2) * gap)));
+        if (error <= Math.max(1.2, 0.08 * gap)) found.push({ strip: s, centre, gap, error, first: i });
+      }
+    }
+    const kept = [];
+    for (const a of found) {
+      let replaced = false, beaten = false;
+      for (let k = 0; k < kept.length; k++) {
+        if (!(Math.abs(kept[k].centre - a.centre) < 3.5 * spaceD)) continue;
+        if (a.error < kept[k].error) { kept[k] = a; replaced = true; } else beaten = true;
+        break;
+      }
+      if (!replaced && !beaten) kept.push(a);
+    }
+    sections[s] = kept;
+  }
+
+  const turns = [];
+  for (let s = 0; s < strips - 1; s++) {
+    for (const a of sections[s]) {
+      for (const b of sections[s + 1]) {
+        if (Math.abs(b.centre - a.centre) < 0.3 * spaceD) turns.push((b.centre - a.centre) / stripWidth);
+      }
+    }
+  }
+  const turn = turns.length >= 5 ? photoMedian(turns) : 0;
+
+  let chains = [];
+  for (let s = 0; s < strips; s++) {
+    for (const section of sections[s]) {
+      let bestChain = -1, bestError = 0.4 * spaceD;
+      for (let k = 0; k < chains.length; k++) {
+        const n = chains[k].strips.length;
+        const last = chains[k].strips[n - 1];
+        if (!(last < s && s - last <= 16)) continue;
+        let slope = turn;
+        if (n >= 3) {
+          const from = Math.max(0, n - 6);
+          slope = (chains[k].centres[n - 1] - chains[k].centres[from]) / ((last - chains[k].strips[from]) * stripWidth);
+        }
+        const predicted = chains[k].centres[n - 1] + slope * ((s - last) * stripWidth);
+        const error = Math.abs(section.centre - predicted);
+        if (error <= bestError) { bestError = error; bestChain = k; }
+      }
+      if (bestChain < 0) { chains.push({ strips: [], centres: [], gaps: [] }); bestChain = chains.length - 1; }
+      chains[bestChain].strips.push(s);
+      chains[bestChain].centres.push(section.centre);
+      chains[bestChain].gaps.push(section.gap);
+    }
+  }
+  chains = chains.filter(c => c.strips.length >= 5 && (c.strips[c.strips.length - 1] - c.strips[0]) * stripWidth >= 8 * spaceD);
+  if (!chains.length) return [];
+
+  const fitted = (xs, centres, gaps) => {
+    const staff = photoStaff();
+    staff.mid = w / 2;
+    staff.half = w / 2;
+    staff.xa = xs.length ? Math.min(...xs) : 0;
+    staff.xb = xs.length ? Math.max(...xs) : 0;
+    const wide = xs.length >= 8 && staff.xb - staff.xa >= 0.3 * w;
+    const ts = xs.map(x => (x - staff.mid) / staff.half);
+    let keep = xs.map(() => true);
+    for (let pass = 0; pass < 2; pass++) {
+      const k = photoLeastSquares(ts, centres, keep, wide ? 3 : 1);
+      staff.curve = [k[0], k[1], wide ? k[2] : 0, wide ? k[3] : 0];
+      if (pass === 0) {
+        for (let i = 0; i < xs.length; i++) {
+          const t = ts[i];
+          const at = staff.curve[0] + t * (staff.curve[1] + t * (staff.curve[2] + t * staff.curve[3]));
+          keep[i] = Math.abs(centres[i] - at) <= Math.max(1, 0.08 * spaceD);
+        }
+        if (keep.filter(Boolean).length < 4) keep = xs.map(() => true);
+      }
+    }
+    let keepGap = xs.map(() => true);
+    for (let pass = 0; pass < 2; pass++) {
+      const k = photoLeastSquares(ts, gaps, keepGap, xs.length >= 6 ? 1 : 0);
+      staff.spacing = [k[0], xs.length >= 6 ? k[1] : 0];
+      if (pass === 0) {
+        for (let i = 0; i < xs.length; i++) keepGap[i] = Math.abs(gaps[i] - (staff.spacing[0] + staff.spacing[1] * ts[i])) <= 0.05 * spaceD;
+        if (keepGap.filter(Boolean).length < 3) keepGap = xs.map(() => true);
+      }
+    }
+    return staff;
+  };
+
+  const staves = chains.map(chain => {
+    const xs = chain.strips.map(stripX);
+    return { staff: fitted(xs, chain.centres, chain.gaps), xs, centres: chain.centres, gaps: chain.gaps };
+  });
+  staves.sort((a, b) => a.xs.length !== b.xs.length ? b.xs.length - a.xs.length : a.xs[0] - b.xs[0]);
+  // Two chains on one staff are one staff; a chain a staff's height from
+  // another is a second reading of it and is dropped.
+  const kept = [];
+  for (const candidate of staves) {
+    const middle = (candidate.staff.xa + candidate.staff.xb) / 2;
+    let same = -1;
+    for (let k = 0; k < kept.length; k++) {
+      if (Math.abs(staffCentreAt(kept[k].staff, middle) - staffCentreAt(candidate.staff, middle)) < 2.5 * spaceD) { same = k; break; }
+    }
+    if (same < 0) { kept.push({ staff: candidate.staff, xs: candidate.xs.slice(), centres: candidate.centres.slice(), gaps: candidate.gaps.slice() }); continue; }
+    if (Math.abs(staffCentreAt(kept[same].staff, middle) - staffCentreAt(candidate.staff, middle)) < 0.4 * spaceD) {
+      kept[same].xs = kept[same].xs.concat(candidate.xs);
+      kept[same].centres = kept[same].centres.concat(candidate.centres);
+      kept[same].gaps = kept[same].gaps.concat(candidate.gaps);
+      kept[same].staff = fitted(kept[same].xs, kept[same].centres, kept[same].gaps);
+    }
+  }
+  kept.sort((a, b) => staffCentreAt(a.staff, w / 2) - staffCentreAt(b.staff, w / 2));
+
+  let result = [];
+  for (const entry of kept) {
+    let staff = entry.staff;
+    let xs = [], centres = [], gaps = [];
+    // The fit walked out along the staff from its middle, three times: each
+    // pass reaches strips the last fit could not have predicted.
+    for (let pass = 0; pass < 3; pass++) {
+      const start = Math.floor((staff.xa + staff.xb) / 2 / stripWidth);
+      const measured = [];
+      for (const direction of [-1, 1]) {
+        let s = direction < 0 ? start : start + 1;
+        let misses = 0;
+        while (s >= 0 && s < strips && misses < 4) {
+          const x = stripX(s);
+          const centre = staffCentreAt(staff, x), gap = staffGapAt(staff, x);
+          let residual = 0, matched = 0, lowest = -1, highest = -1, lowestRow = 0, highestRow = 0;
+          for (let n = 0; n < 5; n++) {
+            const want = centre + (n - 2) * gap;
+            let nearest = -1, distance = 0.25 * gap;
+            for (const row of rows[s]) {
+              if (!(Math.abs(row - want) <= distance)) continue;
+              distance = Math.abs(row - want);
+              nearest = row;
+            }
+            if (!(nearest >= 0)) continue;
+            residual += nearest - want;
+            matched++;
+            if (lowest < 0) { lowest = n; lowestRow = nearest; }
+            highest = n;
+            highestRow = nearest;
+          }
+          if (matched >= 2) {
+            misses = 0;
+            const measuredGap = highest - lowest >= 2 ? (highestRow - lowestRow) / (highest - lowest) : gap;
+            measured.push({ x, centre: centre + residual / matched, gap: measuredGap });
+          } else {
+            misses++;
+          }
+          s += direction;
+        }
+      }
+      measured.sort((a, b) => a.x - b.x);
+      xs = measured.map(m => m.x);
+      centres = measured.map(m => m.centre);
+      gaps = measured.map(m => m.gap);
+      if (!(xs.length >= 5)) break;
+      staff = fitted(xs, centres, gaps);
+    }
+    if (!(xs.length >= 5)) continue;
+    const miss = xs.map((x, i) => centres[i] - staffCentreAt(staff, x));
+    const smooth = miss.slice();
+    for (let i = 0; i < xs.length; i++) {
+      const window = [];
+      for (let k = Math.max(0, i - 2); k <= Math.min(xs.length - 1, i + 2); k++) window.push(miss[k]);
+      smooth[i] = photoMedian(window);
+    }
+    staff.missX = xs;
+    staff.miss = smooth;
+    // Where the lines stop: each of the five followed outward until it has
+    // been paper for most of a space.
+    const reach = Math.trunc(line / 2) + 1;
+    const patience = Math.trunc(0.8 * spaceD);
+    const end = direction => {
+      const ends = [];
+      for (let n = 0; n < 5; n++) {
+        let x = Math.trunc(direction < 0 ? staff.xa : staff.xb);
+        let lastInk = x;
+        while (x >= 0 && x < w && Math.abs(x - lastInk) <= patience) {
+          const row = swiftRound(staffCentreAt(staff, x) + (n - 2) * staffGapAt(staff, x));
+          let ink = false;
+          for (let y = Math.max(0, row - reach); y <= Math.min(h - 1, row + reach); y++) {
+            if (px[y * w + x] < PHOTO_INK_LEVEL) { ink = true; break; }
+          }
+          if (ink) lastInk = x;
+          x += direction;
+        }
+        ends.push(lastInk);
+      }
+      return photoMedian(ends);
+    };
+    staff.left = end(-1);
+    staff.right = end(1);
+    let low = Number.MAX_VALUE, high = -Number.MAX_VALUE;
+    for (let x = staff.left; x <= staff.right; x += stripWidth) {
+      const y = staffCentreAt(staff, x);
+      low = Math.min(low, y);
+      high = Math.max(high, y);
+    }
+    staff.bend = high >= low ? high - low : 0;
+    result.push(staff);
+  }
+  const usualGap = photoMedian(result.map(s => staffGapAt(s, (s.xa + s.xb) / 2)));
+  result = result.filter(staff => {
+    const gap = staffGapAt(staff, (staff.xa + staff.xb) / 2);
+    return gap >= 0.7 * usualGap && gap <= 1.4 * usualGap && staff.right - staff.left >= 6 * gap;
+  });
+  // A short staff (an indented first line, a last line that stops early) has
+  // too little of itself to say how it curves: it takes the shape of the
+  // nearest full one, moved onto it.
+  let widest = 0;
+  for (const s of result) widest = Math.max(widest, s.xb - s.xa);
+  for (let k = 0; k < result.length; k++) {
+    if (!(result[k].xb - result[k].xa < 0.6 * widest)) continue;
+    let neighbour = -1;
+    for (let step = 1; step < Math.max(result.length, 2); step++) {
+      if (k - step >= 0 && result[k - step].xb - result[k - step].xa >= 0.6 * widest) { neighbour = k - step; break; }
+      if (k + step < result.length && result[k + step].xb - result[k + step].xa >= 0.6 * widest) { neighbour = k + step; break; }
+    }
+    if (neighbour < 0) continue;
+    const short = result[k], long = result[neighbour];
+    const xs = short.missX;
+    const ts = xs.map(x => (x - long.mid) / long.half);
+    const differences = xs.map(x => staffCentreAt(short, x) - staffCentreAt(long, x));
+    const ratios = xs.map(x => staffGapAt(short, x) / staffGapAt(long, x));
+    const offset = photoLeastSquares(ts, differences, xs.map(() => true), 1);
+    const ratio = photoMedian(ratios);
+    const shaped = Object.assign({}, long, { curve: long.curve.slice() });
+    shaped.curve[0] += offset[0];
+    shaped.curve[1] += offset[1];
+    shaped.spacing = [long.spacing[0] * ratio, long.spacing[1] * ratio];
+    shaped.left = short.left;
+    shaped.right = short.right;
+    shaped.bend = short.bend;
+    result[k] = shaped;
+  }
+  return result;
+}
+
+// ---- 3. the page drawn again ----
+// Each staff carries a ruler: how many of its own spaces a column is from its
+// left end, counted along the line. A column of the new page is the same
+// count on every staff, so the points it joins were one above another on the
+// paper, and the picture between two staves is stretched between them. That
+// undoes a turn, a tilt and a curl without naming any of them. Null when the
+// staves do not make a page.
+// { image, space, lines: [{ rows[5], x0, x1 }], widthCorrection }
+function photoResample(image, staves, focal) {
+  const w = image.width, h = image.height, source = image.pixels;
+  const count = staves.length;
+  const step = Math.max(2, staffGapAt(staves[0], staves[0].xa) / 2);
+  const from = -0.3 * w;
+  const samples = Math.trunc(1.6 * w / step) + 2;
+  const usual = photoMedian(staves.map(s => staffGapAt(s, (s.left + s.right) / 2)));
+  const ruler = [];
+  for (const staff of staves) {
+    const table = new Float64Array(samples);
+    for (let i = 1; i < samples; i++) {
+      const x = from + (i - 0.5) * step;
+      const slope = staffSlopeAt(staff, x), gap = staffGapAt(staff, x);
+      const stretch = 1 + slope * slope;
+      table[i] = table[i - 1] + step * stretch * Math.sqrt(stretch) * usual / (gap * gap);
+    }
+    ruler.push(table);
+  }
+  const along = (k, x) => {
+    const f = (x - from) / step;
+    let i = Math.floor(f);
+    if (i < 0) i = 0;
+    if (i > samples - 2) i = samples - 2;
+    return ruler[k][i] + (ruler[k][i + 1] - ruler[k][i]) * (f - i);
+  };
+  const column = (k, u) => {
+    const table = ruler[k];
+    let low = 0, high = samples - 1;
+    while (high - low > 1) {
+      const middle = Math.trunc((low + high) / 2);
+      if (table[middle] <= u) low = middle; else high = middle;
+    }
+    const f = (u - table[low]) / (table[high] - table[low]);
+    return from + (low + f) * step;
+  };
+
+  let lean = 0;
+  const width = new Array(count).fill(0), across = new Array(count).fill(0);
+  for (let k = 0; k < count; k++) {
+    const x = (staves[k].left + staves[k].right) / 2;
+    const slope = staffSlopeAt(staves[k], x);
+    lean += slope / count;
+    const stretch = Math.sqrt(1 + slope * slope);
+    across[k] = staffGapAt(staves[k], x) / stretch;
+    width[k] = (staves[k].right - staves[k].left) * stretch / Math.sqrt(across[k]);
+  }
+  let widest = 0;
+  for (const v of width) widest = Math.max(widest, v);
+  const short = width.map((v, k) => (widest - v) * Math.sqrt(across[k]));
+  const full = [];
+  for (let k = 0; k < count; k++) if (short[k] <= 0.6 * across[k]) full.push(k);
+  const lefts = staves.map(s => ({ x: s.left, y: staffCentreAt(s, s.left) }));
+  const rights = staves.map(s => ({ x: s.right, y: staffCentreAt(s, s.right) }));
+
+  // A margin is the line through the staves' ends, x as a function of y.
+  const margin = (points, square) => {
+    if (points.length >= 2) {
+      const fit = photoLeastSquares(points.map(p => p.y), points.map(p => p.x), points.map(() => true), 1);
+      return { a: fit[0], b: fit[1] };
+    }
+    return { a: points[0].x - square * points[0].y, b: square };
+  };
+  const leftPoints = full.map(k => lefts[k]), rightPoints = full.map(k => rights[k]);
+  if (full.length === 1 && count > 1) {
+    const f = full[0];
+    for (let k = 0; k < count; k++) {
+      if (k === f) continue;
+      const dy = lefts[k].y - lefts[f].y;
+      if (!(Math.abs(dy) > 1)) continue;
+      const l = (lefts[k].x - lefts[f].x) / dy, r = (rights[k].x - rights[f].x) / dy;
+      const indented = Math.abs((l - short[k] / dy + lean) + (r + lean));
+      const stopsShort = Math.abs((l + lean) + (r + short[k] / dy + lean));
+      if (indented <= stopsShort) {
+        leftPoints.push({ x: lefts[k].x - short[k], y: lefts[k].y });
+        rightPoints.push(rights[k]);
+      } else {
+        leftPoints.push(lefts[k]);
+        rightPoints.push({ x: rights[k].x + short[k], y: rights[k].y });
+      }
+    }
+  }
+  const leftMargin = margin(leftPoints, -lean), rightMargin = margin(rightPoints, -lean);
+  const crossing = (k, line, end) => {
+    if (full.includes(k) || Math.abs(end.x - (line.a + line.b * end.y)) <= 0.5 * staffGapAt(staves[k], end.x)) return end.x;
+    let x = end.x;
+    for (let n = 0; n < 4; n++) x = line.a + line.b * staffCentreAt(staves[k], x);
+    return x;
+  };
+  const zero = new Array(count).fill(0), whole = new Array(count).fill(0);
+  for (let k = 0; k < count; k++) {
+    zero[k] = along(k, crossing(k, leftMargin, lefts[k]));
+    whole[k] = along(k, crossing(k, rightMargin, rights[k])) - zero[k];
+  }
+  const usualAcross = photoMedian(across);
+  const longest = photoMedian(full.map(k => {
+    const ratio = across[k] / usualAcross;
+    return whole[k] * ratio * Math.sqrt(ratio);
+  }));
+  if (!whole.every(v => v > 1)) return null;
+  const over = new Array(count).fill(-1), under = new Array(count).fill(-1);
+  if (full.length >= 2) {
+    for (let k = 0; k < count; k++) {
+      let lower = -1, upper = -1;
+      for (const f of full) if (f < k) lower = f;
+      for (let i = full.length - 1; i >= 0; i--) if (full[i] > k) upper = full[i];
+      if (lower >= 0 && upper >= 0) { over[k] = lower; under[k] = upper; }
+      else if (upper >= 0) { over[k] = full.includes(k) ? k : full[0]; under[k] = full.includes(k) ? upper : full[1]; }
+      else { over[k] = full.includes(k) ? lower : full[full.length - 2]; under[k] = full.includes(k) ? k : full[full.length - 1]; }
+    }
+  }
+  const point = (k, u) => {
+    const x = column(k, zero[k] + u / longest * whole[k]);
+    return { x, y: staffCentreAt(staves[k], x) };
+  };
+
+  // How far down the page each staff is, in spaces, measured between
+  // neighbours at seventeen places across and the middle one taken.
+  const down = new Array(count).fill(0);
+  for (let k = 1; k < count; k++) {
+    const measured = [];
+    for (let i = 0; i < 17; i++) {
+      const u = longest * (0.1 + 0.05 * i);
+      const a = point(k - 1, u), b = point(k, u);
+      const dx = b.x - a.x, dy = b.y - a.y;
+      const sa = staffSlopeAt(staves[k - 1], a.x), sb = staffSlopeAt(staves[k], b.x);
+      const ga = staffGapAt(staves[k - 1], a.x) / Math.sqrt(1 + sa * sa);
+      const gb = staffGapAt(staves[k], b.x) / Math.sqrt(1 + sb * sb);
+      measured.push(Math.sqrt(dx * dx + dy * dy) / ((ga + gb) / 2));
+    }
+    down[k] = down[k - 1] + photoMedian(measured);
+  }
+  for (let k = 1; k < count; k++) if (!(down[k] - down[k - 1] >= 4.5)) return null;
+  if (!(longest >= 12 && longest < 400)) return null;
+
+  // A page looked at from one side is drawn narrower than it is. Its four
+  // corners and the camera's focal length say by how much (Zhang and He's
+  // whiteboard arithmetic), and the page is drawn that much wider.
+  let pageWidth = longest;
+  if (count >= 2) {
+    const top = 0, bottom = count - 1;
+    const f = focal * Math.max(w, h);
+    const corner = (k, u) => { const p = point(k, u); return { x: p.x - w / 2, y: p.y - h / 2, z: 1 }; };
+    const cross = (a, b) => ({ x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x });
+    const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
+    const m1 = corner(top, 0), m2 = corner(top, longest), m3 = corner(bottom, 0), m4 = corner(bottom, longest);
+    const k2 = dot(cross(m1, m4), m3) / dot(cross(m2, m4), m3);
+    const k3 = dot(cross(m1, m4), m2) / dot(cross(m3, m4), m2);
+    const n2 = { x: k2 * m2.x - m1.x, y: k2 * m2.y - m1.y, z: k2 - 1 };
+    const n3 = { x: k3 * m3.x - m1.x, y: k3 * m3.y - m1.y, z: k3 - 1 };
+    const wide = n2.x * n2.x + n2.y * n2.y + n2.z * n2.z * f * f;
+    const tall = n3.x * n3.x + n3.y * n3.y + n3.z * n3.z * f * f;
+    if (wide > 0 && tall > 0) {
+      const corrected = Math.sqrt(wide / tall) * (down[bottom] - down[top]);
+      if (corrected >= 0.75 * longest && corrected <= 1.25 * longest) pageWidth = corrected;
+    }
+  }
+
+  const space = PHOTO_PAGE_SPACE;
+  // A whole number of staff spaces each way, so the PDF page it is kept on
+  // is a whole number of points.
+  const grain = Math.trunc(space);
+  const outWidth = Math.trunc((swiftRound((pageWidth + 2 * PHOTO_SIDE_MARGIN) * space) + grain - 1) / grain) * grain;
+  const outHeight = Math.trunc((swiftRound((down[count - 1] + 4 + PHOTO_TOP_MARGIN + PHOTO_BOTTOM_MARGIN) * space) + grain - 1) / grain) * grain;
+  if (!(outWidth >= 64 && outHeight >= 64 && outWidth <= 3 * Math.max(w, h) && outHeight <= 3 * Math.max(w, h))) return null;
+  const cell = 8;
+  const nodesX = Math.trunc(outWidth / cell) + 2, nodesY = Math.trunc(outHeight / cell) + 2;
+  const mapX = new Float64Array(nodesX * nodesY), mapY = new Float64Array(nodesX * nodesY);
+
+  const px = new Float64Array(count), py = new Float64Array(count), dirX = new Float64Array(count), dirY = new Float64Array(count), unit = new Float64Array(count);
+  for (let i = 0; i < nodesX; i++) {
+    const u = ((i * cell) / space - PHOTO_SIDE_MARGIN) * longest / pageWidth;
+    for (let k = 0; k < count; k++) {
+      const p = point(k, u);
+      px[k] = p.x;
+      py[k] = p.y;
+    }
+    for (let k = 0; k < count; k++) {
+      const slope = staffSlopeAt(staves[k], px[k]);
+      const share = u / longest;
+      let dx = leftMargin.b + (rightMargin.b - leftMargin.b) * share, dy = 1;
+      if (over[k] >= 0) {
+        dx = px[under[k]] - px[over[k]];
+        dy = py[under[k]] - py[over[k]];
+      }
+      const length = Math.sqrt(dx * dx + dy * dy);
+      dirX[k] = dx / length;
+      dirY[k] = dy / length;
+      unit[k] = staffGapAt(staves[k], px[k]) / (dirY[k] - slope * dirX[k]);
+    }
+    for (let j = 0; j < nodesY; j++) {
+      const v = (j * cell) / space - PHOTO_TOP_MARGIN - 2;
+      let k = 0;
+      while (k + 1 < count && v > down[k + 1] - 2) k++;
+      let x, y;
+      if (v <= down[k] + 2 || k === count - 1) {
+        x = px[k] + (v - down[k]) * unit[k] * dirX[k];
+        y = py[k] + (v - down[k]) * unit[k] * dirY[k];
+      } else {
+        const x0 = px[k] + 2 * unit[k] * dirX[k], y0 = py[k] + 2 * unit[k] * dirY[k];
+        const x1 = px[k + 1] - 2 * unit[k + 1] * dirX[k + 1], y1 = py[k + 1] - 2 * unit[k + 1] * dirY[k + 1];
+        const f = (v - (down[k] + 2)) / ((down[k + 1] - 2) - (down[k] + 2));
+        x = x0 + (x1 - x0) * f;
+        y = y0 + (y1 - y0) * f;
+      }
+      mapX[j * nodesX + i] = x;
+      mapY[j * nodesX + i] = y;
+    }
+  }
+
+  const out = new Uint8Array(outWidth * outHeight).fill(255);
+  // A picture drawn much bigger than it came (a screenshot, a picture out of
+  // a message) is read through sixteen neighbours, which keeps an edge where
+  // four smear it; a photo near the size it is drawn at keeps the four. The
+  // measurements are beside the same line in PhotoFlattener.swift.
+  const cubic = usual < PHOTO_COARSEST_SPACE;
+  for (let y = 0; y < outHeight; y++) {
+    const j = (y / cell) | 0;
+    const fy = (y - j * cell) / cell;
+    for (let x = 0; x < outWidth; x++) {
+      const i = (x / cell) | 0;
+      const fx = (x - i * cell) / cell;
+      const a = j * nodesX + i, b = a + nodesX;
+      const topX = mapX[a] + (mapX[a + 1] - mapX[a]) * fx, bottomX = mapX[b] + (mapX[b + 1] - mapX[b]) * fx;
+      const topY = mapY[a] + (mapY[a + 1] - mapY[a]) * fx, bottomY = mapY[b] + (mapY[b + 1] - mapY[b]) * fx;
+      const sx = topX + (bottomX - topX) * fy, sy = topY + (bottomY - topY) * fy;
+      if (!(sx >= 0 && sy >= 0 && sx < w - 1 && sy < h - 1)) continue;
+      const ix = sx | 0, iy = sy | 0;
+      const ax = sx - ix, ay = sy - iy;
+      const at = iy * w + ix;
+      if (cubic && ix >= 1 && iy >= 1 && ix < w - 2 && iy < h - 2) {
+        // Catmull-Rom: through the four samples each way.
+        const x0 = ((2 - ax) * ax - 1) * ax / 2, x1 = ((3 * ax - 5) * ax * ax + 2) / 2;
+        const x2 = ((4 - 3 * ax) * ax + 1) * ax / 2, x3 = (ax - 1) * ax * ax / 2;
+        const y0 = ((2 - ay) * ay - 1) * ay / 2, y1 = ((3 * ay - 5) * ay * ay + 2) / 2;
+        const y2 = ((4 - 3 * ay) * ay + 1) * ay / 2, y3 = (ay - 1) * ay * ay / 2;
+        let sum = 0;
+        let r = at - w - 1;
+        sum += y0 * (x0 * source[r] + x1 * source[r + 1] + x2 * source[r + 2] + x3 * source[r + 3]);
+        r += w;
+        sum += y1 * (x0 * source[r] + x1 * source[r + 1] + x2 * source[r + 2] + x3 * source[r + 3]);
+        r += w;
+        sum += y2 * (x0 * source[r] + x1 * source[r + 1] + x2 * source[r + 2] + x3 * source[r + 3]);
+        r += w;
+        sum += y3 * (x0 * source[r] + x1 * source[r + 1] + x2 * source[r + 2] + x3 * source[r + 3]);
+        if (sum < 0) sum = 0;
+        if (sum > 255) sum = 255;
+        out[y * outWidth + x] = (sum + 0.5) | 0;
+        continue;
+      }
+      const top = source[at] + (source[at + 1] - source[at]) * ax;
+      const bottom = source[at + w] + (source[at + w + 1] - source[at + w]) * ax;
+      out[y * outWidth + x] = (top + (bottom - top) * ay + 0.5) | 0;
+    }
+  }
+  const lines = [];
+  for (let k = 0; k < count; k++) {
+    const rows = [0, 1, 2, 3, 4].map(n => (down[k] + (n - 2) + PHOTO_TOP_MARGIN + 2) * space);
+    const place = x => swiftRound(((along(k, x) - zero[k]) / whole[k] * pageWidth + PHOTO_SIDE_MARGIN) * space);
+    lines.push({ rows, x0: place(staves[k].left) + Math.trunc(space), x1: place(staves[k].right) - Math.trunc(space) });
+  }
+  return { image: { width: outWidth, height: outHeight, pixels: out }, space, lines, widthCorrection: pageWidth / longest };
+}
+
+// ---- 4. the ink level, settled by reading (PhotoLevels.swift) ----
+// The reader cuts ink from paper at one level, and on a photo a symbol can
+// read right at one level and wrong at the next. So the flattened page is
+// read at five, and the level kept is the one whose bars most of the others
+// agree with. It costs five reads once, when the picture is added.
+function photoBars(image, space, cut) {
+  const scale = space / PICTURE_SPACE_POINTS;
+  const ink = new Uint8Array(image.width * image.height);
+  for (let i = 0; i < ink.length; i++) if (image.pixels[i] < cut) ink[i] = 1;
+  const bitmap = { width: image.width, height: image.height, ink, scale, pageHeight: image.height / scale };
+  const font = musicFontTable(RASTER_FONT_NAME);
+  const out = new Map();
+  if (!font) return out;
+  const score = buildScore([rasterRead(bitmap)], font);
+  for (const event of score.events) {
+    const name = eventIsRest(event) ? 'r' : event.isClap ? 'x' : event.writtenName;
+    out.set(event.measure, (out.get(event.measure) || '') + `${name}:${swiftRound(event.durationBeats * 1000)} `);
+  }
+  return out;
+}
+// A reading scores one for each bar it reads the way most readings do, and
+// only where at least two agree.
+function photoAgreement(reads) {
+  const agreed = reads.map(() => 0);
+  const numbers = new Set();
+  for (const read of reads) for (const bar of read.keys()) numbers.add(bar);
+  for (const bar of numbers) {
+    const tally = new Map();
+    for (const read of reads) { const k = read.get(bar) || ''; tally.set(k, (tally.get(k) || 0) + 1); }
+    let most = 0;
+    for (const n of tally.values()) most = Math.max(most, n);
+    if (!(most > 1)) continue;
+    reads.forEach((read, n) => { if (tally.get(read.get(bar) || '') === most) agreed[n]++; });
+  }
+  return agreed;
+}
+// The most agreement; a tie goes to the level nearest the middle one.
+function photoPick(agreed) {
+  const middle = Math.trunc(agreed.length / 2);
+  let chosen = middle;
+  for (let n = 0; n < agreed.length; n++) {
+    if (agreed[n] > agreed[chosen] || (agreed[n] === agreed[chosen] && Math.abs(n - middle) < Math.abs(chosen - middle))) chosen = n;
+  }
+  return chosen;
+}
+// { page, cut }
+function settlePhotoLevels(page) {
+  if (!page.changed || page.space === null) return { page, cut: PHOTO_INK_LEVEL };
+  const reads = PHOTO_CUTS.map(cut => photoBars(page.image, page.space, cut));
+  const agreed = photoAgreement(reads);
+  const chosen = photoPick(agreed);
+  console.info(`[PHOTO] ink level: bars read at cuts ${PHOTO_CUTS.join(' ')} are ${reads.map(r => r.size).join(' ')}, agreeing on ${agreed.join(' ')}, kept ${PHOTO_CUTS[chosen]}`);
+  if (PHOTO_CUTS[chosen] === PHOTO_INK_LEVEL) return { page, cut: PHOTO_INK_LEVEL };
+  const image = photoRecut(page.image, PHOTO_CUTS[chosen]);
+  return { page: { image, space: page.space, staves: page.staves, changed: true }, cut: PHOTO_CUTS[chosen] };
+}
+
+// ---- 5. a picture becomes a page (PicturePages.swift) ----
+// One gray picture to the page that is kept: flattened, its ink level
+// settled. { image, space, staves, changed, cut }
+function photoPage(gray, focal = null) {
+  const started = Date.now();
+  const flat = flattenPhoto(gray, focal);
+  const flattened = Date.now();
+  const settled = settlePhotoLevels(flat);
+  console.info(`[PHOTO] a ${gray.width} x ${gray.height} picture: ${flat.staves} staves, ${flat.changed ? 'flattened' : 'kept'} in ${((flattened - started) / 1000).toFixed(2)} s, ink level ${settled.cut} settled in ${((Date.now() - flattened) / 1000).toFixed(2)} s`);
+  return { image: settled.page.image, space: settled.page.space, staves: settled.page.staves, changed: settled.page.changed, cut: settled.cut };
+}
+
+// The pages as a PDF of pictures, which is what the chart library keeps and
+// the reader above reads. Each page is { image: { width, height, pixels },
+// space } and may carry `deflated`, its pixels as a zlib stream: a browser
+// compresses off the page's thread, so that is done before this is called,
+// and a page without one is written as it is. Never a JPEG: the ink level
+// was settled on these exact pixels.
+//
+// A page is a whole number of points wide, 5 to a staff space, the size an
+// engraved part is; with no staff followed, a letter page's width.
+function picturePdf(pages) {
+  const chunks = [];
+  let length = 0;
+  const offsets = [];
+  const text = s => { const b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i) & 255; chunks.push(b); length += b.length; };
+  const bytes = b => { chunks.push(b); length += b.length; };
+  const object = (n, body) => { offsets[n] = length; text(`${n} 0 obj\n${body}\nendobj\n`); };
+  const number = v => Number.isInteger(v) ? String(v) : v.toFixed(4);
+  text('%PDF-1.4\n%âãÏÓ\n');
+  object(1, '<< /Type /Catalog /Pages 2 0 R >>');
+  object(2, `<< /Type /Pages /Kids [${pages.map((_, i) => `${3 + 3 * i} 0 R`).join(' ')}] /Count ${pages.length} >>`);
+  pages.forEach((page, i) => {
+    const image = page.image;
+    const width = page.space ? Math.max(1, swiftRound(image.width * PICTURE_SPACE_POINTS / page.space)) : 612;
+    const height = image.height * width / image.width;
+    const n = 3 + 3 * i;
+    object(n, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${number(width)} ${number(height)}] /Resources << /XObject << /Im0 ${n + 2} 0 R >> >> /Contents ${n + 1} 0 R >>`);
+    const draw = `q ${number(width)} 0 0 ${number(height)} 0 0 cm /Im0 Do Q`;
+    object(n + 1, `<< /Length ${draw.length} >>\nstream\n${draw}\nendstream`);
+    const data = page.deflated || image.pixels;
+    offsets[n + 2] = length;
+    text(`${n + 2} 0 obj\n<< /Type /XObject /Subtype /Image /Width ${image.width} /Height ${image.height} /ColorSpace /DeviceGray /BitsPerComponent 8 /Interpolate false${page.deflated ? ' /Filter /FlateDecode' : ''} /Length ${data.length} >>\nstream\n`);
+    bytes(data);
+    text('\nendstream\nendobj\n');
+  });
+  const count = 3 + 3 * pages.length;
+  const xref = length;
+  let table = `xref\n0 ${count}\n0000000000 65535 f \n`;
+  for (let n = 1; n < count; n++) table += `${String(offsets[n]).padStart(10, '0')} 00000 n \n`;
+  text(`${table}trailer\n<< /Size ${count} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+  const out = new Uint8Array(length);
+  let at = 0;
+  for (const c of chunks) { out.set(c, at); at += c.length; }
   return out;
 }
 
@@ -6112,7 +7269,7 @@ const STRINGS = {
    "Correct": "Correctas",
    "Correct!": "¡Correcto!",
    "Correct, %lld in a row": "Correcto, %lld seguidas",
-   "Could not find a staff in this PDF. A photo of a printed page is not read yet; the PDF or the ePrint is.": "No se encontró ningún pentagrama en este PDF. Todavía no lee fotos de páginas impresas; el PDF o el ePrint sí.",
+   "Could not find a staff on this page. If it is a photo, lay the page flat in good light, fill the picture with the music, hold still and take it again.": "No se encontró ningún pentagrama en esta página. Si es una foto, pon la página plana, con buena luz, llena la imagen con la música, no te muevas y tómala de nuevo.",
    "Could not open that file. Save it to this device first, then add it again.": "No se pudo abrir ese archivo. Guárdalo primero en este dispositivo y vuelve a agregarlo.",
    "Count in": "Conteo",
    "Dead on. Hold it steady.": "¡Clavada! Mantenla firme.",
@@ -6181,7 +7338,13 @@ const STRINGS = {
    "Note Recognition Drill": "Lectura de notas",
    "Note names": "Nombres de las notas",
    "Open": "Al aire",
-   "Open the PDF of your part and hear how it goes: the PDF your director exported, an ePrint, or a clean scan. A phone photo of the page is not read yet. Your charts stay in this browser and are never uploaded.": "Abre el PDF de tu parte y escucha cómo suena: el PDF que exportó tu director, un ePrint o un escaneo limpio. Todavía no lee fotos tomadas con el teléfono. Tus partituras se quedan en este navegador y nunca se suben.",
+   "Add your part and hear how it goes: the PDF your director exported, an ePrint, a scan, or a photo of the page. For a photo, lay the page flat in good light and fill the picture with the music. Your charts stay in this browser and are never uploaded.": "Agrega tu parte y escucha cómo suena: el PDF que exportó tu director, un ePrint, un escaneo o una foto de la página. Para una foto, pon la página plana, con buena luz, y llena la imagen con la música. Tus partituras se quedan en este navegador y nunca se suben.",
+   "Name this chart": "Ponle nombre a esta partitura",
+   "My part": "Mi parte",
+   "Name": "Nombre",
+   "Add": "Agregar",
+   "Cancel": "Cancelar",
+   "Reading the picture": "Leyendo la imagen",
    "Pause": "Pausa",
    "Play": "Escuchar",
    "Play Scale": "Escuchar la escala",
@@ -6250,7 +7413,7 @@ const STRINGS = {
    "The page": "La partitura",
    "The same holding work in the middle of your range, where most of your music actually sits.": "El mismo trabajo de notas largas en el centro de tu registro, donde está casi toda tu música.",
    "The same lip work with the first valve held down the whole time. Do not move your fingers.": "El mismo trabajo de labios con el primer pistón presionado todo el rato. No muevas los dedos.",
-   "This PDF has no music in it the app can find. It reads the PDF a notation program made, an ePrint, or a clean scan of a printed page.": "Este PDF no tiene música que la app pueda encontrar. Lee el PDF que hizo un programa de notación, un ePrint o un escaneo limpio de una página impresa.",
+   "This file has no music in it the app can find. It reads the PDF a notation program made, an ePrint, a scan, or a photo of a printed page.": "Este archivo no tiene música que la app pueda encontrar. Lee el PDF que hizo un programa de notación, un ePrint, un escaneo o una foto de una página impresa.",
    "This note": "Esta nota",
    "Time Signature": "Cifra de compás",
    "Timer": "Cronómetro",
@@ -6401,7 +7564,7 @@ const STRINGS = {
    "Correct": "Justes",
    "Correct!": "Bravo !",
    "Correct, %lld in a row": "Bravo, %lld d'affilée",
-   "Could not find a staff in this PDF. A photo of a printed page is not read yet; the PDF or the ePrint is.": "Aucune portée trouvée dans ce PDF. L'app ne lit pas encore les photos de pages imprimées ; le PDF ou l'ePrint, si.",
+   "Could not find a staff on this page. If it is a photo, lay the page flat in good light, fill the picture with the music, hold still and take it again.": "Aucune portée trouvée sur cette page. Si c'est une photo, pose la page à plat, sous une bonne lumière, remplis l'image avec la musique, ne bouge pas et reprends-la.",
    "Could not open that file. Save it to this device first, then add it again.": "Impossible d'ouvrir ce fichier. Enregistre-le d'abord sur cet appareil, puis ajoute-le à nouveau.",
    "Count in": "Décompte",
    "Dead on. Hold it steady.": "Pile juste. Tiens-la bien.",
@@ -6470,7 +7633,13 @@ const STRINGS = {
    "Note Recognition Drill": "Lecture de notes",
    "Note names": "Noms des notes",
    "Open": "À vide",
-   "Open the PDF of your part and hear how it goes: the PDF your director exported, an ePrint, or a clean scan. A phone photo of the page is not read yet. Your charts stay in this browser and are never uploaded.": "Ouvre le PDF de ta partie et écoute ce que ça donne : le PDF exporté par ton chef, un ePrint ou un scan propre. L'app ne lit pas encore les photos prises au téléphone. Tes partitions restent dans ce navigateur et ne sont jamais envoyées.",
+   "Add your part and hear how it goes: the PDF your director exported, an ePrint, a scan, or a photo of the page. For a photo, lay the page flat in good light and fill the picture with the music. Your charts stay in this browser and are never uploaded.": "Ajoute ta partie et écoute ce que ça donne : le PDF exporté par ton chef, un ePrint, un scan ou une photo de la page. Pour une photo, pose la page à plat, sous une bonne lumière, et remplis l'image avec la musique. Tes partitions restent dans ce navigateur et ne sont jamais envoyées.",
+   "Name this chart": "Donne un nom à cette partition",
+   "My part": "Ma partie",
+   "Name": "Nom",
+   "Add": "Ajouter",
+   "Cancel": "Annuler",
+   "Reading the picture": "Lecture de l'image",
    "Pause": "Pause",
    "Play": "Jouer",
    "Play Scale": "Jouer la gamme",
@@ -6539,7 +7708,7 @@ const STRINGS = {
    "The page": "La partition",
    "The same holding work in the middle of your range, where most of your music actually sits.": "Le même travail de tenue au milieu de ta tessiture, là où se trouve presque toute ta musique.",
    "The same lip work with the first valve held down the whole time. Do not move your fingers.": "Le même travail des lèvres avec le premier piston enfoncé tout du long. Ne bouge pas les doigts.",
-   "This PDF has no music in it the app can find. It reads the PDF a notation program made, an ePrint, or a clean scan of a printed page.": "Ce PDF ne contient aucune musique que l'app puisse trouver. Elle lit le PDF d'un logiciel de notation, un ePrint ou un scan propre d'une page imprimée.",
+   "This file has no music in it the app can find. It reads the PDF a notation program made, an ePrint, a scan, or a photo of a printed page.": "Ce fichier ne contient aucune musique que l'app puisse trouver. Elle lit le PDF d'un logiciel de notation, un ePrint, un scan ou une photo d'une page imprimée.",
    "This note": "Cette note",
    "Time Signature": "Chiffrage",
    "Timer": "Chrono",
@@ -9212,31 +10381,210 @@ async function buildChartsCard() {
   console.info(`[CHARTS] ${charts.length} chart(s) in this browser`);
 }
 
-function chartPicked(input) {
-  const file = input.files && input.files[0];
-  input.value = '';
-  if (!file) return;
+// What was picked: PDFs, each a chart as it stands, and pictures, which
+// together are the pages of ONE chart (#98). The same sorting out as the iOS
+// charts card: a picture is flattened if it is a photo, kept as a page, and
+// read by the picture reader like a scan.
+function isPdfFile(file) { return file.type === 'application/pdf' || /\.pdf$/i.test(file.name); }
+function isPictureFile(file) { return (file.type || '').startsWith('image/') || /\.(jpe?g|png|heic|heif|webp|gif|bmp|tiff?)$/i.test(file.name); }
+const MOST_PICTURES = 12;   // the iOS photo picker's limit, and a long part
+let chartsWorking = false;
+function chartsBusy(busy, words = '') {
+  chartsWorking = busy;
   const message = document.getElementById('chartMessage');
-  message.textContent = '';
-  const reader = new FileReader();
-  reader.onload = async () => {
+  message.classList.toggle('working', busy);
+  message.textContent = words;
+  document.getElementById('chartAdd').classList.toggle('busy', busy);
+}
+
+function chartPicked(input) {
+  // Copied out before the field is emptied: emptying it empties its list.
+  const files = Array.from(input.files || []);
+  input.value = '';
+  if (!files.length || chartsWorking) return;
+  chartNamed(false);
+  document.getElementById('chartMessage').textContent = '';
+  const pictures = files.filter(f => !isPdfFile(f) && isPictureFile(f))
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
+  // Anything that is not a picture is tried as a PDF, as it always was.
+  const pdfs = files.filter(f => !pictures.includes(f));
+  addPdfFiles(pdfs, !pictures.length).then(() => { if (pictures.length) askChartName(pictures); });
+}
+
+async function addPdfFiles(files, open) {
+  let first = null;
+  for (const file of files) {
     try {
-      const chart = await saveChart(file.name.replace(/\.pdf$/i, ''), new Uint8Array(reader.result));
-      await buildChartsCard();
-      openChart(chart);
+      const chart = await saveChart(file.name.replace(/\.pdf$/i, ''), new Uint8Array(await fileBytes(file)));
+      first = first || chart;
     } catch (e) {
       console.error(`[CHARTS] ${file.name} was not kept: ${e.message}`);
-      message.textContent = chartFailureMessage('cannotOpenFile');
+      document.getElementById('chartMessage').textContent = chartFailureMessage('cannotOpenFile');
     }
-  };
-  reader.onerror = () => { console.error(`[CHARTS] ${file.name} would not read`); message.textContent = chartFailureMessage('cannotOpenFile'); };
-  reader.readAsArrayBuffer(file);
+  }
+  if (!first) return;
+  await buildChartsCard();
+  if (open) openChart(first);
+}
+function fileBytes(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(new Error('would not read'));
+    reader.readAsArrayBuffer(file);
+  });
+}
+
+// ---- a chart from pictures (#98) ------------------------------------------
+// A phone names a photo IMG_4821 or image.jpg, which says nothing in a list
+// of six charts. A file somebody named keeps its name as the suggestion.
+function suggestedChartName(file) {
+  const base = file.name.replace(/\.[^.]+$/, '').trim();
+  const camera = /^(img|image|dsc|dscn|pxl|photo|picture|screenshot|scan|[0-9a-f-]{20,})?[ _-]*[\d _().-]*$/i.test(base);
+  return camera ? t('My part') : base;
+}
+// "My part", then "My part 2": two charts under one name are two rows a
+// student cannot tell apart. The same rule as ChartLibrary.unusedName.
+async function unusedChartTitle(base) {
+  const taken = new Set((await listCharts()).map(c => c.title.toLowerCase()));
+  if (!taken.has(base.toLowerCase())) return base;
+  let number = 2;
+  while (taken.has(`${base} ${number}`.toLowerCase())) number++;
+  return `${base} ${number}`;
+}
+let picturesWaiting = null;
+async function askChartName(pictures) {
+  if (pictures.length > MOST_PICTURES) {
+    console.warn(`[CHARTS] ${pictures.length} pictures picked, the first ${MOST_PICTURES} kept`);
+    pictures = pictures.slice(0, MOST_PICTURES);
+  }
+  picturesWaiting = pictures;
+  const field = document.getElementById('chartName');
+  field.value = await unusedChartTitle(suggestedChartName(pictures[0]));
+  document.getElementById('chartNaming').hidden = false;
+  field.focus();
+  field.select();
+}
+function chartNamed(add) {
+  const pictures = picturesWaiting;
+  picturesWaiting = null;
+  document.getElementById('chartNaming').hidden = true;
+  if (!add || !pictures) return;
+  // Newlines out, 80 characters at most, and never nothing.
+  const typed = document.getElementById('chartName').value.replace(/\s+/g, ' ').trim().slice(0, 80);
+  addPictures(pictures, typed || t('My part'));
+}
+
+// A picture file as gray pixels, turned the way the camera held it and no
+// bigger than 4032 on its long side: the browser decodes it, whatever kind
+// it is. Transparent parts read as paper.
+async function pictureGray(file) {
+  let source, width, height, release = () => {};
+  if (typeof createImageBitmap === 'function') {
+    source = await createImageBitmap(file, { imageOrientation: 'from-image' });
+    width = source.width; height = source.height;
+    release = () => source.close && source.close();
+  } else {
+    const url = URL.createObjectURL(file);
+    release = () => URL.revokeObjectURL(url);
+    source = await new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error('not a picture this browser opens'));
+      img.src = url;
+    });
+    width = source.naturalWidth; height = source.naturalHeight;
+  }
+  try {
+    if (!(width > 0 && height > 0)) throw new Error('a picture with no size');
+    const scale = Math.min(1, PICTURE_LONGEST_SIDE / Math.max(width, height));
+    const w = Math.max(1, Math.round(width * scale)), h = Math.max(1, Math.round(height * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = w; canvas.height = h;
+    const c = canvas.getContext('2d', { willReadFrequently: true });
+    if (!c) throw new Error('no canvas for a picture this size');
+    c.fillStyle = '#fff';
+    c.fillRect(0, 0, w, h);
+    c.drawImage(source, 0, 0, w, h);
+    const rgba = c.getImageData(0, 0, w, h).data;
+    const pixels = new Uint8Array(w * h);
+    for (let i = 0; i < pixels.length; i++) {
+      const r = rgba[4 * i], g = rgba[4 * i + 1], b = rgba[4 * i + 2];
+      pixels[i] = r === g && g === b ? r : Math.round(0.299 * r + 0.587 * g + 0.114 * b);
+    }
+    // A phone keeps a canvas's memory until it is made small again.
+    canvas.width = canvas.height = 0;
+    return { width: w, height: h, pixels };
+  } finally { release(); }
+}
+
+// The flattening and the five reads that settle the ink level take seconds,
+// so they run in a worker made from the reader block, one of its own: the
+// chart worker may be reading a chart the student has just opened.
+function pictureWorker() {
+  if (typeof Worker === 'undefined' || typeof Blob === 'undefined') return null;
+  try {
+    const glue = `\nself.onmessage = e => { self.NOTES = e.data.notes;\n` +
+      `  try { const page = photoPage(e.data.gray, null); self.postMessage({ page }, [page.image.pixels.buffer]); }\n` +
+      `  catch (err) { console.error('[PHOTO] a picture broke the flattener: ' + err.message); self.postMessage({ error: err.message }); } };\n`;
+    return new Worker(URL.createObjectURL(new Blob([chartReaderSource() + glue], { type: 'text/javascript' })));
+  } catch (e) { console.error(`[PHOTO] no worker (${e.message}), flattening here`); return null; }
+}
+function flattenPicture(worker, gray) {
+  if (!worker) return Promise.resolve(photoPage(gray, null));
+  return new Promise((resolve, reject) => {
+    worker.onmessage = e => e.data.error ? reject(new Error(e.data.error)) : resolve(e.data.page);
+    worker.onerror = err => reject(new Error(err.message || 'the worker stopped'));
+    worker.postMessage({ gray, notes: NOTES }, [gray.pixels.buffer]);
+  });
+}
+// A page's pixels as a zlib stream, by the browser, off this thread. Null
+// where the browser has no CompressionStream: the page is kept as it is.
+async function deflateBytes(bytes) {
+  if (typeof CompressionStream === 'undefined') return null;
+  try {
+    const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate'));
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+  } catch (e) { console.error(`[PHOTO] a page was not compressed (${e.message}), kept as it is`); return null; }
+}
+
+async function addPictures(files, name) {
+  if (chartsWorking) return;
+  chartsBusy(true, t('Reading the picture'));
+  const started = Date.now();
+  const worker = pictureWorker();
+  try {
+    // One picture at a time, start to finish: twelve photos held at once as
+    // pixels is more memory than a phone gives a page.
+    const pages = [];
+    for (const file of files) {
+      let gray;
+      try { gray = await pictureGray(file); } catch (e) { console.error(`[PHOTO] ${file.name} would not open: ${e.message}`); continue; }
+      const size = `${gray.width} x ${gray.height}`;
+      const page = await flattenPicture(worker, gray);
+      const deflated = await deflateBytes(page.image.pixels);
+      console.info(`[PHOTO] ${file.name}: ${size}, ${page.staves} staves, ${page.changed ? 'flattened' : 'kept'} to ${page.image.width} x ${page.image.height}, ink level ${page.cut}, ${deflated ? deflated.length : page.image.pixels.length} bytes`);
+      // Only what the writer needs is held on to once a page is compressed.
+      pages.push(deflated ? { image: { width: page.image.width, height: page.image.height }, space: page.space, deflated } : { image: page.image, space: page.space });
+    }
+    if (!pages.length) throw new Error(`none of ${files.length} picture(s) opened`);
+    const chart = await saveChart(await unusedChartTitle(name), picturePdf(pages));
+    console.info(`[CHARTS] ${name}: ${pages.length} page(s) from ${files.length} picture(s) in ${((Date.now() - started) / 1000).toFixed(1)} s`);
+    chartsBusy(false);
+    await buildChartsCard();
+    openChart(chart);
+  } catch (e) {
+    console.error(`[CHARTS] no chart made from pictures for ${name}: ${e.message}`);
+    chartsBusy(false, chartFailureMessage('cannotOpenFile'));
+  } finally {
+    if (worker) worker.terminate();
+  }
 }
 
 // One sentence per failure, each sending the student somewhere different.
 function chartFailureMessage(error) {
-  if (error === 'noReadableNotation') return t('This PDF has no music in it the app can find. It reads the PDF a notation program made, an ePrint, or a clean scan of a printed page.');
-  if (error === 'noStaffFound') return t('Could not find a staff in this PDF. A photo of a printed page is not read yet; the PDF or the ePrint is.');
+  if (error === 'noReadableNotation') return t('This file has no music in it the app can find. It reads the PDF a notation program made, an ePrint, a scan, or a photo of a printed page.');
+  if (error === 'noStaffFound') return t('Could not find a staff on this page. If it is a photo, lay the page flat in good light, fill the picture with the music, hold still and take it again.');
   return t('Could not open that file. Save it to this device first, then add it again.');
 }
 
