@@ -50,6 +50,10 @@ FIX="$ROOT/ios/MellophoneTests/Fixtures"
 for pdf in "$FIX"/*.pdf "$APP/Resources/Sample Chart - Band Room March.pdf"; do
   dump "$pdf" "$HERE/$(basename "$pdf" .pdf | tr ' ' '_').txt"
 done
+# Photos of a page (#98): the flattener's stages, then the chart it becomes.
+for photo in "$FIX"/photo-*.png; do
+  dump "$photo" "$HERE/$(basename "$photo" .png).txt"
+done
 if compgen -G "$FIX/local/*.pdf" > /dev/null; then
   mkdir -p "$FIX/local/golden"
   for pdf in "$FIX"/local/*.pdf; do dump "$pdf" "$FIX/local/golden/$(basename "$pdf" .pdf | tr ' ' '_').txt"; done

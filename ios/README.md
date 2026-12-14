@@ -44,6 +44,13 @@ code. Apple's definition of "collected" is data that leaves the device, so the
 label still reads "Data Not Collected". The usage string is in `project.yml`
 and says this in a sentence a parent would accept.
 
+**Photos** (#98) come in through the system's picker (`PhotosPicker`), which
+runs outside the app and hands back only the pictures that were picked. The
+app never sees the library, so there is no permission to ask for and no usage
+string. A picked picture is flattened into a page of a chart, kept in
+Application Support/Charts with the rest, and goes nowhere. There is no camera
+in the app.
+
 ## Building
 
 `xcodegen` is required (`brew install xcodegen`).
@@ -1553,7 +1560,8 @@ and the generic `min` cost 90 seconds a page, now 2.8.
 **Not read yet:** an x notehead on a half or whole note (none seen on a part
 yet); some tuplet groups and a dotted rest on PEAK; two
 whole notes stacked a third apart in spaces, which look exactly like the
-pocket the reader refuses; a phone photo of paper (skew, light, curl). A clean
+pocket the reader refuses. A phone photo of paper (skew, light, curl) is
+flattened first since #98, "A photo of the page" below. A clean
 scan at 300 ppi reads our charts exactly and Florida within 8 lines, measured,
 not promised.
 
@@ -1641,6 +1649,157 @@ before anything changed:
   the middle of a line is not read at all. No Sibelius or Finale bass part,
   and no real tuba part, has been read: that is Ben's part, the last step of
   #73.
+
+## A photo of the page (#98)
+
+Sam said he could not add a picture of his music. Two things were in the way.
+The picker took PDFs only, and it was the Files picker, where a photo he had
+just taken is not. And a phone photo would not have read anyway: the picture
+reader (#49) wants level staff lines and even paper, and a photo is turned,
+tilted, curled and lit from one side.
+
+**What comes in now:** "Add a chart" is a menu, "Choose a file" (Files: a PDF,
+or a JPEG, PNG or HEIC) and "Choose photos" (the Photos library, up to twelve,
+in the order picked). Each PDF is a chart as before. Pictures picked together
+are the pages of ONE chart, named for the first file, or by the student when
+they came from Photos, where every picture is called IMG and a number. A name
+already taken gets a number (`ChartLibrary.unusedName`), and `add(pdf:named:)`
+never writes over a chart that is there.
+
+**What happens to a picture** (`Import/PicturePages.swift`): its pixels as
+gray, turned the way the camera held it, no bigger than 4032 on the long
+side; flattened (`Import/PhotoFlattener.swift`); its ink level settled
+(`Import/PhotoLevels.swift`); and kept as one page of an ordinary PDF of
+pictures, which the reader reads exactly as it reads a scan. Nothing about
+the reader knows the page was once a photo. The page is stored lossless
+(about 200 to 350 KB), never as a JPEG, because the ink level was settled on
+those exact pixels.
+
+**How a photo is flattened.** No Vision, no model, the reader's kind of
+arithmetic:
+
+1. **The light is evened.** The paper's brightness is the 90th percentile of
+   each tile, a median over its neighbours drops a tile under a thumb, and
+   every pixel is divided by the paper under it.
+2. **The staves are followed.** Down each strip of the photo, five rows of ink
+   a staff's lines apart, each next row predicted from the last two (a page
+   leaning away has lines that close up); strip to strip into a chain; a cubic
+   through each chain, plus a table of what the cubic misses; then outward
+   along the five lines to where they stop.
+3. **The page is drawn again on the staves' own grid.** Each staff carries a
+   ruler, how many of its own spaces a point is from its left end, counted
+   along the line. A column of the new page is the same count on every staff,
+   so the points it joins were one above another on the paper. That undoes a
+   turn, a tilt and a curl without naming any of them. The page comes out at
+   24 pixels to a staff space whatever the photo was, a whole number of points
+   wide.
+4. **The camera's angle is allowed for.** A page seen from one side is drawn
+   narrower than it is, 12% at twenty degrees. The corners of the staves and
+   the lens's focal length (from the photo's EXIF where it has one, a phone's
+   usual 26 mm where it has not) say by how much, by Zhang and He's whiteboard
+   arithmetic.
+5. **It is sharpened by how soft it measures**, from how dark the middle of a
+   staff line gets, and not at all when the lines are sharp. Sharpening a sharp
+   photo notched the lines beside every x notehead and each clap read as a
+   half note.
+6. **The ink level is set where a staff line comes out an eighth of a space
+   thick**, which is what an engraved line is.
+
+**The ink level is then settled by reading.** The reader cuts ink from paper
+at one level, and on a photo a symbol can read right at one level and wrong at
+the next: a repeat barline read as a 1/1 time signature at exactly one of
+five. So the flattened page is read at five levels and the one kept is the one
+whose bars most of the others agree with (`PhotoLevels.pick`). Measured on 48
+simulated photos: the best single level read 28 of them fully right with 49
+wrong bars between the rest, the vote 35 with 30. It costs five reads once,
+when the picture is added: about 1.2 seconds a photo on the Mac.
+
+**A picture that is already a page is left alone.** A screenshot or an export
+with 16 pixels or more to a staff space (about 230 pixels an inch), level and
+evenly lit, is kept pixel for pixel.
+A smaller one is drawn bigger first, through sixteen neighbours (Catmull-Rom)
+where a photo uses four: on clean pictures of our six charts at 130 to 220
+pixels an inch that took 102 wrong bars to 65, and on photos already near the
+size they are drawn at it read a little worse (61 of 78 right against 64), so
+each gets its own.
+
+**One change to the reader itself**, on both products: a hollow notehead cut
+in two by a ledger line is put back together when its halves' centres are
+within 0.45 of a space, where it was 0.35. A clean picture measures 0.31 and
+a flattened photo 0.38, so every half note on a ledger line was lost from
+every photo. No golden file moved, Sam's three charts included.
+
+**What was measured, and it is all simulated.** No photo from a real phone
+has been through this yet. `MellophoneTests/PhotoSimulator.swift` draws one
+of our charts at 300 ppi and photographs it with a pinhole camera: pitch, yaw
+and roll, the paper sagging, light falling off, a shadow, blur, sensor noise,
+a JPEG, 12 megapixels. Its lens is real (a page squeezed the way no lens
+squeezes one proved nothing); its paper is flatter and its light kinder than a
+band room's. Each read is compared bar by bar with the clean picture of the
+same chart, which reads as its vectors do. Six charts by thirteen kinds of
+photo, bars that differ:
+
+| chart | flat | turned | tilted | head | yawed | steep | sag | dim | geo | light | blur | held | soft |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Sample chart | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok |
+| hand-claps | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | 1 | 3 |
+| bass-clef | ok | ok | 1 | 3 | 2 | 1 | 1 | ok | 1 | ok | ok | 2 | 10 |
+| repeats | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok |
+| reader-traps | ok | ok | ok | ok | ok | 1 | ok | ok | 1 | ok | 1 | ok | ok |
+| jumps-ds | ok | ok | ok | 1 | ok | ok | ok | ok | ok | ok | ok | ok | ok |
+
+64 of 78 fully right, 29 wrong bars in the other 14. "tilted" is twenty
+degrees up the page, "head" twenty degrees down it, "steep" thirty-two,
+"held" everything at once mildly, "soft" three passes of blur. The bass clef
+chart is the weak one: a flat's bowl read as a whole note, a beam lost.
+
+Clean pictures of the same charts at smaller sizes, bars that differ from the
+vectors (reader-traps' picture differs in 2 at any size, which is #49's):
+
+| pixels an inch | 300 | 220 | 170 | 150 | 130 | 110 |
+|---|---|---|---|---|---|---|
+| Sample chart | ok | ok | ok | ok | ok | none |
+| hand-claps | ok | 2 | 2 | 1 | 8 | none |
+| bass-clef | ok | ok | 6 | 2 | 4 | none |
+| repeats | ok | ok | ok | ok | 8 | none |
+| reader-traps | 2 | 2 | 2 | 8 | 9 | none |
+| jumps-ds | ok | ok | ok | 1 | 10 | none |
+
+**What does not read**, measured, so nobody has to find out:
+
+- **A small picture.** Under about 12 pixels to a staff space (170 pixels an
+  inch) the read thins out, and under 9 there is nothing: a screenshot of a
+  whole page on a phone (about 140 pixels an inch) is too small, a screenshot
+  zoomed in to half the page is not.
+- **A small photo taken at an angle.** The same hand-held photo at 7
+  megapixels in place of 12 lost the staff furthest from the camera: its lines
+  are a pixel wide and come out in dashes. A picture sent through a messaging
+  app that shrinks it is this case.
+- **A badly blurred one.** Two pixels of blur with a strong shadow flattens to
+  a page that looks right to the eye and reads almost nothing.
+- **D.S., D.C. and codas**, as on any picture page (#48), and the screen says
+  so.
+
+When it fails the screen says how to take the photo again: flat, in good
+light, the music filling the picture, held still.
+
+**Checking it:** `PhotoReaderTests`, 19 tests, each going the way the app
+goes (the picture's bytes to `PicturePages.chart`, the PDF to a file, the file
+to `ScoreImporter`): six kinds of photo read as their vectors do, the same
+photo NOT flattened does not (the negative control), a clean picture kept
+pixel for pixel, a small one drawn bigger, several pictures as pages, a
+picture with no music refused, bytes that are not a picture, a picture of one
+gray, the vote, and the library's names. The website's port of all of it is
+held to this one pixel for pixel by `scripts/check-score.js`, on the two
+pictures in `Fixtures/photo-*.png`: `scripts/score-golden/dump.swift` prints
+every stage for a photo (the light, the staff spacing, each staff's curve,
+the flattened page, the level kept) and the port has to print the same.
+**A change to the flattener on either side is a change on both.**
+
+**Not done:** a camera in the app (VisionKit's scanner would do the flattening
+for us, and is a second thing to test); flattening a crooked scan that
+arrives as a PDF; a real photo of Sam's part from Sam's phone, which is the
+test that matters and is his to take.
 
 ## The wavetable cache
 
@@ -1746,6 +1905,12 @@ over is a conscious decision with a reason.
   printed cards (its page view is the director's lines in a column), and
   CCITT, JBIG2 and JPX images in a scan. Its rooms are made from decaying
   noise, not Apple's reverb presets.
+- **A picture of the page is taken on both since #98.** The web copy is the
+  same flattener and the same vote, held to this one pixel for pixel. What
+  differs is around it: the browser decodes the picture (so HEIC only where
+  the browser reads it), there is no EXIF focal length (a phone's usual lens
+  is assumed), the phone's own picker offers its camera beside its library,
+  and every chart made from pictures is asked for a name.
 - **The note check and the tuner are on both since #57.** The web copy is the
   same detector, gate and words (`scripts/check-pitch.js` ports
   `NoteCheckTests`), on `getUserMedia`. Its screen scrolls where this one
