@@ -1,21 +1,25 @@
 #!/usr/bin/env node
 // scripts/check-photo.js
 //
-// A picture of the page, added as a chart, in a real browser (#98).
+// A photo of the page, added as a chart, in a real browser (#98, #100).
 //
-// scripts/check-score.js already holds the flattener to the iOS app's, pixel
-// for pixel, in node. What node cannot run is everything around it: the
-// file picker taking a picture, the browser decoding it, the naming row, the
-// worker, the browser's own compression, the PDF kept in IndexedDB and the
-// chart opening from it. This drives a headless Chrome through all of that
-// with the photo kept in ios/MellophoneTests/Fixtures, and expects the chart
-// it makes to read bar for bar as the sample chart that ships (the photo is
-// a photo of that chart).
+// A photo is read by homr, which is not this project's code: omr/worker.js,
+// started by the page as a Worker of its own. This drives a headless Chrome
+// through all of it with the photo kept in ios/MellophoneTests/Fixtures: the
+// file picker taking a picture, the naming row, the reader, the page kept as
+// a JPEG in a PDF in IndexedDB with what the reader said beside it, and the
+// chart opening from that. The chart has to read bar for bar as the sample
+// chart that ships (the photo is a photo of that chart).
 //
+//     bash scripts/fetch-omr-models.sh     once: the reader's models, 212 MB
 //     node scripts/check-photo.js
 //
-// About fifteen seconds. Run it after touching the charts card, chartPicked,
-// the picture code or the PHOTO section of the reader block.
+// With the models in omr-models/ the real reader runs, four pages of it, and
+// the check takes three to five minutes. Without them it says so and runs
+// everything round the reader on the answer the real reader gave for this
+// photo (Fixtures/reading-photo-band-room-march.json), in about fifteen
+// seconds. Run it after touching the charts card, chartPicked, the picture
+// code, musicXmlScore or omr/.
 'use strict';
 
 const fs = require('fs');
@@ -26,7 +30,10 @@ const { launchChrome, sleep } = require('./lib/chrome');
 
 const ROOT = path.resolve(__dirname, '..');
 const FIX = path.join(ROOT, 'ios', 'MellophoneTests', 'Fixtures');
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript',
+const MODELS = path.join(ROOT, 'omr-models');
+const REAL = fs.existsSync(MODELS) && fs.readdirSync(MODELS).filter(n => n.endsWith('.onnx')).length === 5;
+const TYPES = { '.mjs': 'text/javascript', '.wasm': 'application/wasm', '.txt': 'text/plain; charset=utf-8',
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript',
   '.webmanifest': 'application/manifest+json', '.png': 'image/png' };
 
 let failures = 0, passes = 0;
@@ -46,14 +53,19 @@ const BARS = `(() => {
 })()`;
 
 (async () => {
-  console.log('A picture of the page (#98): picked, named, flattened, kept and opened in a real browser');
+  console.log('A photo of the page (#98, #100): picked, named, read by homr, kept and opened in a real browser');
+  if (REAL) console.log('  the real reader, from omr-models/: three to five minutes');
+  else console.log('  SKIPPED the real reader: no omr-models/ on this machine (bash scripts/fetch-omr-models.sh).\n  Everything round it runs on the answer the real reader gave for this photo.');
   const server = http.createServer((req, res) => {
     let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
     if (p.endsWith('/')) p += 'index.html';
-    const file = path.join(ROOT, path.normalize(p));
+    // A model is asked for as /omr-models/<its sha256>/<its name>, which is
+    // how the live site serves it; here they are one flat folder.
+    const model = /^\/omr-models\/[0-9a-f]{64}\/([^/]+\.onnx)$/.exec(p);
+    const file = model ? path.join(MODELS, model[1]) : path.join(ROOT, path.normalize(p));
     if (!file.startsWith(ROOT) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); res.end(); return; }
-    res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
-    res.end(fs.readFileSync(file));
+    res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store', 'Content-Length': fs.statSync(file).size });
+    fs.createReadStream(file).pipe(res);
   });
   await new Promise(r => server.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${server.address().port}/index.html`;
@@ -89,6 +101,15 @@ const BARS = `(() => {
     await until(`document.querySelectorAll('#chartList .chart-title').length === 1`, 8000, 'the sample chart is in the list');
     await chrome.evaluate(`window.__errors = []; const e = console.error; console.error = (...a) => { window.__errors.push(a.join(' ')); e.apply(console, a); };
       window.__info = []; const i = console.info; console.info = (...a) => { window.__info.push(a.join(' ')); i.apply(console, a); }; true`);
+    // The models come from this server, not the live site; and with none
+    // here, the reader is stood in for by its own recorded answer.
+    await chrome.evaluate(`localStorage.setItem('mello-omr-models', '/omr-models/'); true`);
+    if (!REAL) {
+      const recorded = JSON.parse(fs.readFileSync(path.join(FIX, 'reading-photo-band-room-march.json'), 'utf8')).pages[0];
+      await chrome.evaluate(`window.__recorded = ${JSON.stringify({ ok: true, musicXml: recorded.musicXml, staves: recorded.staves, noteColumns: recorded.columns, crop: { x0: 0, y0: 0, x1: 1, y1: 1 } })};
+        window.omrStart = async () => { omr.worker = { postMessage() {}, terminate() {} }; omr.backend = 'recorded'; return {}; };
+        window.omrRead = async () => window.__recorded; true`);
+    }
     await fresh();
     const accept = await chrome.evaluate(`(() => { const i = document.querySelector('#chartAdd input'); return i.accept + ' ' + i.multiple; })()`);
     check(/image\/\*/.test(accept) && /pdf/.test(accept) && / true$/.test(accept), 'the picker takes PDFs and pictures, several at once', accept);
@@ -107,19 +128,44 @@ const BARS = `(() => {
     check(await chrome.evaluate(`document.getElementById('chartName').value`) === 'My part', 'a camera file name is not offered as the name', await chrome.evaluate(`document.getElementById('chartName').value`));
     const fits = await chrome.evaluate(`Math.max(document.documentElement.scrollWidth, innerWidth)`);
     check(fits <= 375, 'the naming row fits a 375 phone', fits);
+    check(await chrome.evaluate(`!document.getElementById('chartNamingNote').hidden`), 'the first photo is told about the download before it starts');
     await chrome.evaluate(`document.getElementById('chartName').value = '  Fight   Song (photo) \\u{1F3BA}  '; chartNamed(true); true`);
-    check(await chrome.evaluate(`document.getElementById('chartMessage').textContent`) === 'Reading the picture', 'it says it is reading the picture');
-    if (await until(OPEN, 90000, 'the photo opens as a chart')) {
+    check(await chrome.evaluate(`document.getElementById('chartMessage').textContent`) === 'Getting the photo reader. This happens once and is about 150 MB.', 'it says it is getting the reader', await chrome.evaluate(`document.getElementById('chartMessage').textContent`));
+    if (await until(OPEN, 300000, 'the photo opens as a chart')) {
       check(await chrome.evaluate(`document.getElementById('chartTitle').textContent`) === 'Fight Song (photo) \u{1F3BA}', 'under the name typed, tidied', await chrome.evaluate(`document.getElementById('chartTitle').textContent`));
       const got = await chrome.evaluate(BARS);
       check(got === want, 'the photo reads bar for bar as the chart it is a photo of', got === want ? '' : `\n    want ${want}\n    got  ${got}`);
       check(await chrome.evaluate(`part.score.raster === true`), 'read as a picture page');
-      const kept = await chrome.evaluate(`listCharts().then(all => { const c = all[all.length - 1]; const head = new TextDecoder('latin1').decode(c.bytes.subarray(0, 8)); const text = new TextDecoder('latin1').decode(c.bytes.subarray(0, 2000)); return { size: c.bytes.length, head, flate: /FlateDecode/.test(text), gray: /DeviceGray/.test(text) }; })`);
-      check(kept.head.startsWith('%PDF-1.4') && kept.flate && kept.gray, 'kept as a PDF of one compressed gray picture', JSON.stringify(kept));
-      check(kept.size > 20000 && kept.size < 1500000, 'which is a sensible size', kept.size);
-      const info = await chrome.evaluate(`window.__info.filter(l => /\\[PHOTO\\]|\\[CHARTS\\]/.test(l))`);
-      check(info.some(l => /\[PHOTO\] IMG_4821\.png: 3024 x 4032, 3 staves, flattened to 2712 x 1704/.test(l)), 'and the log says what was done to it', info.join(' | '));
-      check(info.some(l => /\[CHARTS\] Fight Song.*1 page\(s\) from 1 picture\(s\)/.test(l)), 'and what was kept', info.join(' | '));
+      // Every note where it is on the page: inside its own line, left to
+      // right in the order played, and a line for each of the three printed.
+      const placed = await chrome.evaluate(`(() => { const s = part.score; let inside = 0, order = true, last = null;
+        for (const e of s.events) { const y = s.systems[e.place.system]; if (e.place.x >= y.x0 - 1 && e.place.x <= y.x1 + 1 && e.place.y >= y.inkBottom && e.place.y <= y.inkTop) inside++;
+          if (e.voice === 0) { if (last && last.system === e.place.system && e.place.x < last.x - 0.01) order = false; last = e.place; } }
+        return { events: s.events.length, inside, order, lines: s.systems.length, bars: s.systems.map(y => y.bars.length).join(',') }; })()`);
+      check(placed.inside === placed.events && placed.order && placed.lines === 3 && placed.bars === '5,7,4', 'every note is placed on its own line of the photo', JSON.stringify(placed));
+      const kept = await chrome.evaluate(`listCharts().then(all => { const c = all[all.length - 1]; const head = new TextDecoder('latin1').decode(c.bytes.subarray(0, 8)); const text = new TextDecoder('latin1').decode(c.bytes.subarray(0, 2000)); return { size: c.bytes.length, head, jpeg: /DCTDecode/.test(text), engine: c.reading ? c.reading.engine : null, pages: c.reading ? c.reading.pages.length : 0 }; })`);
+      check(kept.head.startsWith('%PDF-1.4') && kept.jpeg, 'kept as a PDF of the photo as a JPEG', JSON.stringify(kept));
+      check(/^homr-web /.test(kept.engine || '') && kept.pages === 1, 'with what the reader said beside it', JSON.stringify(kept));
+      check(kept.size > 50000 && kept.size < 3000000, 'which is a sensible size', kept.size);
+      const info = await chrome.evaluate(`window.__info.filter(l => /\\[OMR\\]|\\[CHARTS\\]/.test(l))`);
+      check(info.some(l => /\[OMR\] IMG_4821\.png: 1800 x 2400, 3 staves, 56 notes, read in/.test(l)), 'and the log says what was read', info.join(' | '));
+      check(info.some(l => /\[CHARTS\] Fight Song.*1 page\(s\) from 1 picture\(s\), 16 bars/.test(l)), 'and what was kept', info.join(' | '));
+      check(await chrome.evaluate(`omr.worker === null`), 'and the reader is let go when it is done');
+      // SHOT=<file.png> keeps a picture of the photo's own lines on the
+      // chart screen, with a note in the second line picked, to look at.
+      if (process.env.SHOT) {
+        await chrome.evaluate(`(() => { const entry = makeTimeline(part.score, 0, part.score.playOrder, 100, instrument).entries.find(e => e.event.measure === 7 && e.frequency !== null); hearEntry(entry);
+          document.getElementById('chartPage').scrollIntoView({ block: 'start' }); return true; })()`);
+        await sleep(400);
+        fs.writeFileSync(process.env.SHOT, Buffer.from((await chrome.send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
+      }
+      // Opened again, it is read from what was kept: no reader, at once.
+      await fresh();
+      await chrome.evaluate(`window.__info = []; [...document.querySelectorAll('#chartList .chart-open')].pop().click(); true`);
+      if (await until(OPEN, 8000, 'the photo opens again from what was kept')) {
+        check(await chrome.evaluate(BARS) === want, 'and reads the same', '');
+        check(await chrome.evaluate(`omr.worker === null && window.__info.some(l => /\\[OMR\\] .* opened from its reading/.test(l))`), 'without the reader');
+      }
     }
     await fresh();
     check((await titles()).length === 2, 'two charts in the list', (await titles()).join(', '));
@@ -130,8 +176,9 @@ const BARS = `(() => {
     await pick([path.join(FIX, 'photo-small-band-room-march.png'), path.join(FIX, 'photo-band-room-march.png')]);
     await until(`!document.getElementById('chartNaming').hidden`, 5000, 'two pictures are asked for one name');
     check(await chrome.evaluate(`document.getElementById('chartName').value`) === 'photo-band-room-march', 'the first by name offers its name', await chrome.evaluate(`document.getElementById('chartName').value`));
+    check(await chrome.evaluate(`document.getElementById('chartNamingNote').hidden`), 'the download is not announced a second time');
     await chrome.evaluate(`chartNamed(true); true`);
-    if (await until(OPEN, 120000, 'two pictures open as one chart')) {
+    if (await until(OPEN, 400000, 'two pictures open as one chart')) {
       const pages = await chrome.evaluate(`JSON.stringify([...new Set(part.score.systems.map(s => s.page))])`);
       check(pages === '[0,1]', 'of two pages', pages);
       check(await chrome.evaluate(`part.score.events.filter(e => !eventIsRest(e)).length`) === 2 * notes, 'with every note of both', await chrome.evaluate(`part.score.events.filter(e => !eventIsRest(e)).length`));
@@ -142,7 +189,7 @@ const BARS = `(() => {
     await pick([path.join(FIX, 'photo-small-band-room-march.png')]);
     await until(`!document.getElementById('chartNaming').hidden`, 5000, 'a third picture is asked for a name');
     await chrome.evaluate(`document.getElementById('chartName').value = 'photo-band-room-march'; chartNamed(true); true`);
-    await until(OPEN, 90000, 'the small clean picture opens');
+    await until(OPEN, 300000, 'the small clean picture opens');
     check(await chrome.evaluate(BARS) === want, 'a small clean picture reads as the chart too');
     await fresh();
     const list = await titles();

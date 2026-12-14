@@ -1887,6 +1887,17 @@ reads as broken.
 Recorded here and in issue #2, per its requirement that anything not carried
 over is a conscious decision with a reason.
 
+- **A photo of the page is read by a different reader on each side, for now**
+  (#100). The website hands a photo to homr (https://github.com/liebharc/homr)
+  running in the browser, because the reader below read none of ten real
+  pictures of sheet music and homr read five. The iOS app still flattens a
+  photo and reads it as a scan (#98). It cannot take the website's copy:
+  homr-web is AGPL-only, and the app may not fetch models, so iOS needs ONNX
+  Runtime, the models in the bundle and a Swift port of homr under homr's own
+  app permission. `Import/MusicXMLScore.swift` is the half that is done: it
+  turns an engine's reading into a `Score` and is the same code the website
+  runs.
+
 - **The drill's text field becomes a tap grid** (#5). Typing "Bb4" on a phone
   keyboard while holding a mellophone is the wrong input for the situation. Same
   question, same scoring, same enharmonic acceptance, one hand.

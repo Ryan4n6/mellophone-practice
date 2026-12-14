@@ -141,6 +141,17 @@ async function local() {
   r = await call(FIRST + '/scripts');
   ok(r.headers.get('location') === FIRST + '/scripts/', "GitHub's redirects there stay on that name", r.headers.get('location'));
   await r.arrayBuffer();
+  group("The photo reader's models (#100)");
+  const SHA = '3e10fd5ae52d0b86792721922fcd954c283a7ed365de7446425bdabe38f3e57d', FILE = 'decoder_pytorch_model_396-f6feedb42ff90087d898b0941a55d040fa6b2903.onnx';
+  ok(worker.modelSource(`/omr-models/${SHA}/${FILE}`) === `${worker.MODELS}/${FILE}`, 'a model is a release asset of this repository', worker.modelSource(`/omr-models/${SHA}/${FILE}`));
+  ok(/^https:\/\/github\.com\/Ryan4n6\/mellophone-practice\/releases\/download\/omr-models-\d+$/.test(worker.MODELS), 'of one numbered release', worker.MODELS);
+  for (const bad of [`/omr-models/${FILE}`, `/omr-models/${SHA}/../../index.html`, `/omr-models/${SHA}/x.zip`, `/omr-models/short/${FILE}`, `/omr-models/${SHA}/a/b.onnx`]) {
+    ok(worker.modelSource(bad) === null, `and ${bad.slice(0, 40)} is not one`);
+  }
+  ok(kindOf(request(`${LIVE}/omr-models/${SHA}/${FILE}`, { headers: cors }), `/omr-models/${SHA}/${FILE}`) === 'model', 'a model fetch is counted as one');
+  points.length = 0;
+  r = await call(`${LIVE}/omr-models/nothing-here`);
+  ok(r.status === 404 && points.length === 1 && points[0].blobs[0] === 'model', 'a wrong address is a 404, counted, and GitHub is not asked', `${r.status} ${JSON.stringify(points[0] && points[0].blobs)}`);
   points.length = 0;
   const noBinding = await worker.default.fetch(request(LIVE + '/'), {});
   ok(noBinding.status === 200, 'with no binding the page is still served');
@@ -169,6 +180,19 @@ async function live() {
     ok(r.status === 200, `/${f} is served at the root of the host`, r.status);
     await r.arrayBuffer();
   }
+  // The photo reader (#100): its own files from the site, and its smallest
+  // model from this address, readable by a page on any origin.
+  for (const f of ['omr/worker.js', 'omr/ort-wasm-simd-threaded.jsep.mjs', 'omr/ort-wasm-simd-threaded.jsep.wasm', 'omr/README.txt']) {
+    const r = await fetch(`${LIVE}/${f}`, { method: 'HEAD' });
+    const type = r.headers.get('content-type') || '';
+    const right = f.endsWith('.wasm') ? /application\/wasm/ : f.endsWith('.txt') ? /text\/plain/ : /javascript/;
+    ok(r.status === 200 && right.test(type), `/${f} is served as what it is`, `${r.status} ${type}`);
+  }
+  const model = await fetch(`${LIVE}/omr-models/9db62d5a6a13c8df2df321af3bcf72c7f81a95d4f876d4f0c202b28f8658087e/encoder_pytorch_model_396-f6feedb42ff90087d898b0941a55d040fa6b2903_fp16.onnx`, { headers: { origin: 'https://ryan4n6.github.io' } });
+  const mb = await bytes(model);
+  ok(model.status === 200 && mb.length === 26466256, 'a model is served whole', `${model.status}, ${mb.length} bytes`);
+  ok(model.headers.get('access-control-allow-origin') === '*', 'to a page on any of the three addresses', model.headers.get('access-control-allow-origin'));
+  ok(require('crypto').createHash('sha256').update(mb).digest('hex') === '9db62d5a6a13c8df2df321af3bcf72c7f81a95d4f876d4f0c202b28f8658087e', 'and is the file its address says it is');
 }
 
 (async () => {

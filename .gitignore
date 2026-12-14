@@ -5,3 +5,6 @@
 # public. The app also declares DOES_NOT_USE_THIRD_PARTY_CONTENT. Keep them here
 # for manual spot checks only; every committed fixture is self-authored.
 ios/MellophoneTests/Fixtures/local/
+
+# The photo reader's models (#100): 212 MB, fetched by scripts/fetch-omr-models.sh
+omr-models/
