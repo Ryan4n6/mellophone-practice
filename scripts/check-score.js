@@ -39,12 +39,26 @@ vm.createContext(ctx);
 // the way the browser has them once loadChartReader has run.
 vm.runInContext(page + '\n;globalThis.__page = { NOTES };', ctx);
 vm.runInContext(reader, ctx);
-const api = vm.runInContext('({ readScore, playOrderRuns, makeTimeline, timelineChunks, timelineSlotAt, timelineMeasureAt, timelineBeatAt, renderSequence, PDFDocument, readPageGeometry, photoEvenLight, photoLineAndSpace, photoFollowStaves, flattenPhoto, settlePhotoLevels, picturePdf })', ctx);
+const api = vm.runInContext('({ readScore, playOrderRuns, makeTimeline, timelineChunks, timelineSlotAt, timelineMeasureAt, timelineBeatAt, renderSequence, PDFDocument, readPageGeometry, photoEvenLight, photoLineAndSpace, photoFollowStaves, flattenPhoto, settlePhotoLevels, picturePdf, musicXmlScore })', ctx);
 
-const f = v => v.toFixed(4);
+// Swift's %.4f rounds an exact half to the even digit and toFixed rounds it
+// up. Both print the double's exact value otherwise, so they part only on a
+// true tie, and a double is a tie at the fifth decimal only when it is an odd
+// number of 32nds (10^5 holds five twos). A reading's x is a fraction of the
+// page times its width and lands there: 479.53125. Times 32 is exact, where
+// times 10000 is not and called neighbours of a half a half.
+const f = v => {
+  const n = v * 32;
+  if (Number.isInteger(n) && Math.abs(n) % 2 === 1) {
+    const down = Math.floor(n * 625 / 2);
+    return ((down % 2 === 0 ? down : down + 1) / 1e4).toFixed(4);
+  }
+  return v.toFixed(4);
+};
 const sd = x => Number.isInteger(x) ? x.toFixed(1) : String(x);
 function dump(bytes, name) {
-  const r = api.readScore(bytes, name);
+  // What an engine read on a photo (#100) is a reading, not a PDF.
+  const r = /\.json$/.test(name) ? { score: api.musicXmlScore(JSON.parse(Buffer.from(bytes).toString('utf8'))) } : api.readScore(bytes, name);
   if (r.error) return [`ERROR ${r.error}`];
   const s = r.score, out = [];
   for (const e of s.events) {
@@ -175,6 +189,9 @@ const sources = new Map(fs.readdirSync(FIX).filter(n => n.endsWith('.pdf')).map(
 sources.set('Sample_Chart_-_Band_Room_March', path.join(ROOT, 'ios', 'Mellophone', 'Resources', 'Sample Chart - Band Room March.pdf'));
 // Photos of a page (#98), each a PNG so every decoder gives the same pixels.
 for (const n of fs.readdirSync(FIX).filter(n => /^photo-.*\.png$/.test(n))) sources.set(n.replace(/\.png$/, ''), path.join(FIX, n));
+
+// What homr read on a photo of our own chart (#100), and a page of traps.
+for (const n of fs.readdirSync(FIX).filter(n => /^reading-.*\.json$/.test(n))) sources.set(n.replace(/\.json$/, ''), path.join(FIX, n));
 
 console.log('our charts');
 for (const g of fs.readdirSync(GOLDEN).filter(n => n.endsWith('.txt')).sort()) {
