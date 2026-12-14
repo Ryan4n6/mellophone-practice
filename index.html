@@ -313,6 +313,12 @@ body {
   gap: 8px;
   margin-bottom: 14px;
 }
+/* The iPhone app's card (#101): its button is a link, and a .btn is a flex
+   box, which shows a [hidden] one unless told. */
+.app-plug .btn { text-decoration: none; text-align: center; }
+.app-plug .btn[hidden] { display: none; }
+.app-plug .btn-row { margin: 12px 0 0; }
+.app-plug h2 { margin-bottom: 6px; }
 .btn {
   flex: 1;
   padding: 12px 8px;
@@ -1506,6 +1512,19 @@ body.arcade .scale-item { padding: 12px 14px; }
   <div class="card" id="chartCard">
     <h2>Fingering Chart<span class="chart-instrument" id="chartInstrument">Mellophone (F)</span></h2>
     <div class="chart-grid" id="fingerChart"></div>
+  </div>
+
+  <!-- ===== THE IPHONE APP (#101) =====
+       The last card on the page, and the first on an iPhone until "Not now"
+       (placeAppPlug). The address has no country in it, so the App Store
+       opens in the student's own. A link, not a load: nothing is fetched. -->
+  <div class="card app-plug" id="appPlug">
+    <h2>Honk It Up! for iPhone</h2>
+    <p class="scale-desc">Free on the App Store. No signal needed, no account, no ads, and the metronome keeps going with your screen locked.</p>
+    <div class="btn-row">
+      <a class="btn btn-primary" id="appPlugLink" href="https://apps.apple.com/app/honk-it-up/id6802899812" target="_blank" rel="noopener">Get the app</a>
+      <button class="btn btn-secondary" id="appPlugLater" hidden onclick="appPlugLater()">Not now</button>
+    </div>
   </div>
 
 </div>
@@ -7252,6 +7271,10 @@ const STRINGS = {
    "Chromatic Exercise 2": "Ejercicio cromático 2",
    "Chromatic Exercise 3": "Ejercicio cromático 3",
    "Chromatic Exercise 4": "Ejercicio cromático 4",
+   "Free on the App Store. No signal needed, no account, no ads, and the metronome keeps going with your screen locked.": "Gratis en el App Store. Sin señal, sin cuenta y sin anuncios, y el metrónomo sigue sonando con la pantalla bloqueada.",
+   "Get the app": "Descargar la app",
+   "Honk It Up! for iPhone": "Honk It Up! para iPhone",
+   "Not now": "Ahora no",
    "One sharp. It starts down low, so keep the air moving and the bottom notes full.": "Un sostenido. Empieza en lo grave, así que no dejes de soplar y mantén llenas las notas de abajo.",
    "Two sharps. It sits in the middle of your horn, where your sound is best, so listen to it.": "Dos sostenidos. Queda en el centro de tu instrumento, donde mejor suenas, así que escúchate.",
    "Three sharps. This is where the fingerings stop being the easy ones, so take it slowly at first.": "Tres sostenidos. Aquí las digitaciones dejan de ser las fáciles, así que al principio tócala despacio.",
@@ -7547,6 +7570,10 @@ const STRINGS = {
    "Chromatic Exercise 2": "Exercice chromatique 2",
    "Chromatic Exercise 3": "Exercice chromatique 3",
    "Chromatic Exercise 4": "Exercice chromatique 4",
+   "Free on the App Store. No signal needed, no account, no ads, and the metronome keeps going with your screen locked.": "Gratuit sur l'App Store. Sans réseau, sans compte et sans pub, et le métronome continue quand l'écran est verrouillé.",
+   "Get the app": "Télécharger l'app",
+   "Honk It Up! for iPhone": "Honk It Up! pour iPhone",
+   "Not now": "Plus tard",
    "One sharp. It starts down low, so keep the air moving and the bottom notes full.": "Un dièse. Elle commence dans le grave, alors garde l'air en mouvement et les notes du bas bien pleines.",
    "Two sharps. It sits in the middle of your horn, where your sound is best, so listen to it.": "Deux dièses. Elle se trouve au milieu de ton instrument, là où ton son est le plus beau, alors écoute-le.",
    "Three sharps. This is where the fingerings stop being the easy ones, so take it slowly at first.": "Trois dièses. C'est ici que les doigtés cessent d'être les plus faciles, alors joue-la lentement au début.",
@@ -8446,6 +8473,42 @@ function arcadeConfetti() {
   })(started);
 }
 
+// ---- the iPhone app (#101) -------------------------------------------------
+// The card is the last thing on the page for everyone. On an iPhone or iPad it
+// starts at the top instead, until "Not now": over ninety days the App Store
+// counted two visitors sent by a web page, against twenty from one link a
+// student passed to his band, so the people who can install the app have to
+// see the card without scrolling past a fingering chart. Safari's own banner
+// (the apple-itunes-app tag) shows in Safari only, not in Chrome and not in a
+// link opened inside another app, which is where a shared link opens.
+const APP_PLUG_KEY = 'mello-app-plug';
+function isApplePhoneOrPad() {
+  // An iPad says it is a Mac, and a Mac has no touch screen.
+  const agent = navigator.userAgent || '';
+  return /iPhone|iPad|iPod/.test(agent) || (/Macintosh/.test(agent) && navigator.maxTouchPoints > 1);
+}
+function placeAppPlug() {
+  const plug = document.getElementById('appPlug'), later = document.getElementById('appPlugLater');
+  const tabs = document.querySelector('.tabs'), chart = document.getElementById('chartCard');
+  if (!plug || !later || !tabs || !chart) { console.error('[APP] the app card or its place is missing from the page'); return; }
+  let put = null;
+  // Private browsing can refuse storage; the card then starts at the top every time.
+  try { put = localStorage.getItem(APP_PLUG_KEY); } catch (e) { console.error(`[APP] cannot read ${APP_PLUG_KEY}: ${e.message}`); }
+  const top = isApplePhoneOrPad() && put !== 'later';
+  if (top) tabs.parentNode.insertBefore(plug, tabs);
+  else chart.parentNode.insertBefore(plug, chart.nextSibling);
+  later.hidden = !top;
+  console.info(`[APP] the app card is at the ${top ? 'top' : 'bottom'} of the page`);
+}
+function appPlugLater() {
+  try { localStorage.setItem(APP_PLUG_KEY, 'later'); } catch (e) { console.error(`[APP] cannot keep ${APP_PLUG_KEY}: ${e.message}`); }
+  // Moved by hand as well, so it leaves the top even where nothing can be kept.
+  const plug = document.getElementById('appPlug'), chart = document.getElementById('chartCard');
+  chart.parentNode.insertBefore(plug, chart.nextSibling);
+  document.getElementById('appPlugLater').hidden = true;
+  console.info('[APP] "Not now": the app card is at the bottom of the page from here on');
+}
+
 function init() {
   loadLanguage();
   localizePage();
@@ -8470,6 +8533,7 @@ function init() {
   buildChartsCard();
   buildLanguageControls();
   registerOffline();
+  placeAppPlug();
   // Last: it reads the horn, the range and the staff the lines above made.
   arcadeInit();
 }
