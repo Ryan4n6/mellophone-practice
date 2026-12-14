@@ -14,7 +14,8 @@
 // (the narrowest iPhone the App Store still lists) and 375, in English,
 // Spanish and French, on a treble horn and a bass one (the chip's name and
 // the staff change with the horn), and fails on any screen wider than the
-// phone, naming the outermost element that is. About twenty seconds.
+// phone, naming the outermost element that is. Then as an iPhone, which is
+// shown the app's card first (#101). About twenty five seconds.
 
 'use strict';
 
@@ -99,6 +100,36 @@ const MEASURE = `(() => {
           check(m.page <= width, `${where}: the tuner fits`, `page ${m.page} wide; ${m.offenders.join(', ')}`);
           await chrome.evaluate(`closeCheck(); true`);
         }
+      }
+    }
+    // The iPhone app's card (#101). To an iPhone the page puts it first, with
+    // "Not now" beside the link: two buttons in a row, in three languages.
+    // Last, because the phone's name is changed for it and every screen above
+    // was measured as the browser it is.
+    await chrome.send('Emulation.setUserAgentOverride', { platform: 'iPhone',
+      userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0 Mobile/15E148 Safari/604.1' });
+    const PLUG = `(() => { const p = document.getElementById('appPlug');
+      return { first: !!(p.nextElementSibling && p.nextElementSibling.classList.contains('tabs')),
+        last: !!(p.previousElementSibling && p.previousElementSibling.id === 'chartCard') && !p.nextElementSibling,
+        later: !document.getElementById('appPlugLater').hidden }; })()`;
+    for (const width of [320, 375]) {
+      await chrome.send('Emulation.setDeviceMetricsOverride', { width, height: 700, deviceScaleFactor: 2, mobile: true });
+      for (const lang of ['en', 'es', 'fr']) {
+        await open(base);
+        await chrome.evaluate(`localStorage.setItem('mello-language', '${lang}'); localStorage.removeItem('mello-app-plug'); true`);
+        await open(base);
+        await chrome.evaluate(`window.__phoneWidth = ${width}; true`);
+        const where = `${width} ${lang} iPhone`;
+        const top = await chrome.evaluate(PLUG);
+        check(top.first && top.later, `${where}: the app card is first, with "Not now"`, JSON.stringify(top));
+        const m = await chrome.evaluate(MEASURE);
+        check(m.page <= width, `${where}: the app card fits`, `page ${m.page} wide; ${m.offenders.join(', ')}`);
+        await chrome.evaluate(`document.getElementById('appPlugLater').click(); true`);
+        const after = await chrome.evaluate(PLUG);
+        check(after.last && !after.later, `${where}: "Not now" sends it to the bottom`, JSON.stringify(after));
+        await open(base);
+        const next = await chrome.evaluate(PLUG);
+        check(next.last && !next.later, `${where}: and it stays there on the next open`, JSON.stringify(next));
       }
     }
   } catch (e) {
