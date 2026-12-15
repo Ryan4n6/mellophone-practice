@@ -8,3 +8,6 @@ ios/MellophoneTests/Fixtures/local/
 
 # The photo reader's models (#100): 212 MB, fetched by scripts/fetch-omr-models.sh
 omr-models/
+
+# The photo reader's models on iOS (#100): 98 MB, fetched by ios/scripts/fetch-photo-models.sh
+ios/Models/models/*.onnx
