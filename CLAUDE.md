@@ -300,17 +300,29 @@ are taken and a sixth becomes a "More" list.
   is the answer (`RasterReaderTests`), and against the ePrint. Digit templates
   are baked by `scripts/make-digit-templates.swift`, never drawn from the
   device's fonts.
-- **The website reads a photo with homr and the iOS app does not yet**
-  (#100). On iOS a photo still goes through the #98 flattener below, which
-  read none of ten real pictures. What is already shared is
-  `Import/MusicXMLScore.swift`: an engine's reading (MusicXML, a box per
-  staff, an x per note) to a `Score`, the same file the website runs as
-  `musicXmlScore`. The iOS engine has to ship inside the app (nothing goes
-  over the network), cannot be homr-web (AGPL-only, no App Store permission),
-  and so is ONNX Runtime plus a Swift port of homr under homr's own app
-  permission, which requires the port to be published and the notice "Uses
-  homr (https://github.com/liebharc/homr), licensed under AGPL-3.0" in the
-  app. Not started.
+- **A photo is read by homr on the phone** (#100, `Engine/PhotoReader.swift`,
+  `Import/HomrMusicXML.swift`, `ios/README.md` "A photo read by homr"). The
+  engine is `Vendor/omr-homr-ios`, a Swift port of homr that is **not this
+  project's code** (AGPL-3.0-or-later): do not edit its Swift, and anything
+  changed in it goes in its `VENDORED.md`. `PhotoReader` is the only file
+  that imports it. Its three models (98 MB, homr's) ride in the bundle as
+  `models/`, fetched by `bash ios/scripts/fetch-photo-models.sh` and not in
+  git; a build without them falls back to the #98 flattener and
+  `testflight.sh` will not upload it. What is kept is the photo as the page
+  and the website's `ChartReading` beside it (`<name>.reading.json`), so
+  `MusicXMLScore.swift` is the one converter on both products. homr gives
+  only the BOTTOM number of a time signature; the top is worked out from the
+  bars. A staff's box carries its `tilt`, because a photo is seldom level
+  and the note's box has to follow the staff down the page; the website's
+  engine gives none yet. The models run on the **CPU** (`PhotoReader.processor`): measured
+  on an iPhone 16 Pro on 2026-12-14 it read the test photo right in 7
+  seconds, against 23 through CoreML, and in the Intel simulator CoreML
+  reads it wrong. Not measured: an older phone, an iPad, a student's photo.
+  Check a change with `HomrReaderTests` (five minutes of it is the engine
+  reading one photo in a debug build). **The licence is open**: the
+  port has no App Store permission, build 11 went to TestFlight on Ryan's
+  word with that unsettled, and it must be settled before an App Store
+  submission.
 - **A photo of the page is flattened, then read as a scan** (#98,
   `Import/PhotoFlattener.swift`, `PhotoLevels.swift`, `PicturePages.swift`).
   "Add a chart" takes image files and the Photos library (`PhotosPicker`: no
@@ -365,7 +377,10 @@ are taken and a sixth becomes a "More" list.
   17:05Z), listed in es-MX, es-ES, fr-FR and fr-CA with screenshots in
   each. Before it: 2.2 build 8 (hand claps, #55, 2026-10-26), 2.1 build 7
   (#51) and 2.0 build 4 (#7, 2026-10-24),
-  apps.apple.com/us/app/honk-it-up/id6802899812. The next build is 11. Each next
+  apps.apple.com/us/app/honk-it-up/id6802899812. **2.4 build 11 is on
+  TestFlight for the internal group only** (the photo reader, #100,
+  2026-12-14): not submitted, and it cannot be until the engine's licence is
+  settled. The next build is 12. Each next
   version goes through the same steps. The submit steps and what went wrong on the way are in
   `ios/README.md` under "Submitting to the App Store". The App Store
   screenshots show the sample chart; retake them the same way if the chart or

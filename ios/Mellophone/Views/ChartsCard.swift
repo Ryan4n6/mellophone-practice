@@ -22,6 +22,10 @@ struct ChartsCard: View {
     @State private var chartName = ""
     /// A photo is being flattened, which takes a second or two.
     @State private var isWorking = false
+    /// How far the photo reader is, 0 to 1, or nil when it is not the one
+    /// working. A first read is the best part of a minute, and a spinner
+    /// that long looks stuck.
+    @State private var reading: Double?
     @State private var opened: Chart?
     @State private var removing: Chart?
     @State private var message: String?
@@ -57,10 +61,13 @@ struct ChartsCard: View {
 
             if isWorking {
                 HStack(spacing: 8) {
-                    ProgressView().tint(Theme.gold)
+                    if reading == nil { ProgressView().tint(Theme.gold) }
                     Text("Reading the picture")
                         .scaledFont(12)
                         .foregroundStyle(Theme.textDim)
+                    if let reading {
+                        ProgressView(value: reading).tint(Theme.gold)
+                    }
                 }
             }
 
@@ -95,6 +102,17 @@ struct ChartsCard: View {
             }
             .buttonStyle(.plain)
             .disabled(isWorking)
+
+            // homr's licence asks that an app using it says so, in these words.
+            if PhotoReader.isAvailable {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Photos are read on this device by homr, an open source music reader (AGPL-3.0).")
+                    Text(verbatim: "Uses homr (https://github.com/liebharc/homr), licensed under AGPL-3.0")
+                }
+                .scaledFont(10)
+                .foregroundStyle(Theme.textDim)
+                .fixedSize(horizontal: false, vertical: true)
+            }
         }
         .card()
         // The system picker, and nothing of ours. OneDrive shows up in it as a
@@ -165,9 +183,16 @@ struct ChartsCard: View {
             //     -startTab scales -openChart /path/to/chart.pdf
             // Once per launch. This runs every time the tab comes back, and
             // without the flag closing the chart would reopen it.
+            // A path with no leading slash is a file in the app's Documents,
+            // which is how a picture is handed to a build on a real phone
+            // (devicectl copies it there; the container's own path is not
+            // known from outside):
+            //   xcrun devicectl device process launch ... -openChart photo.png
             if !Self.didAutoOpen, let path = UserDefaults.standard.string(forKey: "openChart") {
                 Self.didAutoOpen = true
-                add([URL(fileURLWithPath: path)])
+                let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
+                let url = path.hasPrefix("/") ? URL(fileURLWithPath: path) : documents?.appendingPathComponent(path)
+                if let url { add([url]) }
             }
             #endif
         }
@@ -197,21 +222,37 @@ struct ChartsCard: View {
         }
     }
 
-    /// Pictures into one chart, off the main thread: flattening a photo is
-    /// a second or two of arithmetic, and the card says so while it runs.
+    /// Pictures into one chart, off the main thread, and the card says so
+    /// while it runs. homr reads them (#100) where its models are in the
+    /// build; a build without them falls back to the app's own reader (#98).
     private func addPictures(named name: String, load: @escaping () async throws -> [Data]) {
         isWorking = true
+        let withEngine = PhotoReader.isAvailable
+        reading = withEngine ? 0 : nil
         Task {
             do {
                 let pictures = try await load()
-                let pdf = try await Task.detached(priority: .userInitiated) {
-                    try PicturePages.chart(from: pictures)
-                }.value
-                opened = try library.add(pdf: pdf, named: name)
+                if withEngine {
+                    let read = try await Task.detached(priority: .userInitiated) {
+                        try PhotoReader.chart(from: pictures) { fraction in
+                            Task { @MainActor in reading = max(reading ?? 0, fraction) }
+                        }
+                    }.value
+                    opened = try library.add(pdf: read.pdf, named: name, reading: read.reading)
+                } else {
+                    Log.store.error("[CHARTS] the photo reader's models are not in this build, reading with the app's own reader")
+                    let pdf = try await Task.detached(priority: .userInitiated) {
+                        try PicturePages.chart(from: pictures)
+                    }.value
+                    opened = try library.add(pdf: pdf, named: name)
+                }
             } catch {
-                Log.store.error("[CHARTS] no chart made from pictures for \(name, privacy: .public): \(error.localizedDescription, privacy: .public)")
-                message = PartModel.message(for: ImportError.cannotOpenFile)
+                Log.store.error("[CHARTS] no chart made from pictures for \(name, privacy: .public): \(String(describing: error), privacy: .public)")
+                // The reader's own reason where it gave one: "no music found"
+                // tells a student to take the photo again, "cannot open" does not.
+                message = PartModel.message(for: (error as? ImportError) ?? .cannotOpenFile)
             }
+            reading = nil
             isWorking = false
         }
     }

@@ -13,7 +13,18 @@
 #   bash ios/scripts/quiet-simulator.sh <udid>
 set -u
 
-UDID="${1:-F261A484-12AC-4611-9344-348D0EB38138}"
+# The one simulator this project uses is whichever is NAMED "iPhone 17", not a
+# fixed id: removing the iOS platform from the Mac (2026-12-14) took every
+# simulator with it, and the id this script used to carry named nothing.
+# With none there, one is made.
+find_simulator() {
+  xcrun simctl list devices available | grep -E "^ +iPhone 17 \(" | head -1 | grep -oE "[0-9A-F]{8}-[0-9A-F-]{27}" || true
+}
+UDID="${1:-$(find_simulator)}"
+if [[ -z "$UDID" ]]; then
+  echo "[SIM] no iPhone 17 simulator, making one"
+  UDID="$(xcrun simctl create "iPhone 17" "iPhone 17")" || { echo "[SIM] could not make one" >&2; exit 1; }
+fi
 SERVICES=(
   com.apple.spotlightknowledged.updater
   com.apple.spotlightknowledged

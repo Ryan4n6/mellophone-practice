@@ -1801,6 +1801,130 @@ for us, and is a second thing to test); flattening a crooked scan that
 arrives as a PDF; a real photo of Sam's part from Sam's phone, which is the
 test that matters and is his to take.
 
+## A photo read by homr (#100)
+
+A photo of the page is read on the phone by homr
+(https://github.com/liebharc/homr), the open source reader that was trained
+on camera pictures. This app's own reader (#98, above) was built on our own
+engraving and read none of ten real pictures of sheet music; homr read our
+test photo bar for bar and six of the ten.
+
+**What is in the build**
+
+| piece | where | whose |
+| --- | --- | --- |
+| the engine | `Vendor/omr-homr-ios`, Swift package `OMRHomrIOS` | a Swift port of homr by yishengjiang99 (github.com/yishengjiang99/omr-sheet-cam at 0586a35), AGPL-3.0-or-later. Not ours. `VENDORED.md` in it lists the two things changed. |
+| ONNX Runtime 1.24.2 | a binary the package's manifest names | Microsoft's, MIT. SwiftPM checks it against the checksum Microsoft's own package declared. |
+| three models, 98 MB | `Models/models/`, copied into the app as `models/` | homr's (segnet 308, encoder and decoder 617). Not in git: `bash scripts/fetch-photo-models.sh`, which checks each SHA-256. |
+| `Engine/PhotoReader.swift` | ours | the only file that touches the engine |
+| `Import/HomrMusicXML.swift` | ours | the engine's symbols written as MusicXML |
+
+**The path of a photo.** `PhotoReader.chart(from:)` turns the picture the way
+the camera held it and makes it no bigger than 2400 on its long side, hands
+its pixels to the engine, and takes back the first voice's symbols and a grid
+for every staff. `HomrMusicXML` writes those symbols as MusicXML, so what is
+kept is the SHAPE the website keeps (`ChartReading`: MusicXML, a box per
+staff with its tilt, an x per note) and `MusicXMLScore` is the one converter for both
+products. The page that is kept is the photo itself, as a JPEG in a PDF 612
+points wide, and the reading rides beside it as `<name>.reading.json`.
+`ScoreImporter` opens a chart with a reading from the reading and never asks
+the engine again. Removing a chart removes its reading.
+
+**A photo is seldom level, and the reading says how each staff lies.** The
+test photo's staves end 80 rows lower on the right than they start on the
+left, twice their own height. A staff's box in the reading is its own five
+lines at the middle of its width (`h` is top line to bottom line), and
+`tilt` is how much further down the page its right end is, from a straight
+line fitted through the engine's grid. `MusicXMLScore` slides each note down
+the staff by its x and lets the line's strip reach both ends. Before that a
+level box put the playing note's box most of a staff off the note at both
+ends of every line. The website's engine gives a box around the whole
+sloping staff and no tilt, so on a tilted photo its boxes are still wrong:
+that is the website's to fix before #103 merges. Check a change by drawing
+the places from `scripts/score-golden/reading-phone-band-room-march.txt`
+over the photo and LOOKING. What that picture also shows: a note's height
+is right, and its x is only as good as the engine's attention, up to a
+note's width to one side in places.
+
+**homr reads the bottom number of a time signature and not the top.** Its
+vocabulary has `timeSignature/4` and nothing for the 3 in 3/4. The top number
+is what most bars under that signature add up to (`HomrMusicXML.meters`), most
+and not the first because a part often opens on a pickup.
+
+**homr's accidental is the note's own.** A B in F major comes as `B4 b`
+whether or not a flat is printed on it, so the key is not applied a second
+time.
+
+**What is left out on purpose:** a piano's left hand (`lower` positions),
+grace notes, dynamics, slurs and ties. One line of music is what a band part
+is. A second part on the page (a second voice in homr's sense) is not read.
+
+**A build without the models still builds.** `PhotoReader.isAvailable` is
+false, the charts card falls back to the #98 path and says so in the log, the
+engine tests skip loudly, and `testflight.sh` refuses to upload it. That is
+so a clone opens and runs without a 98 MB download.
+
+**Nothing goes over the network.** The models are in the bundle and
+`testflight.sh` now looks for networking symbols inside every framework in
+the archive as well as the app's own binary.
+
+**Apple refuses the framework as Microsoft ships it.** ONNX Runtime's
+Info.plist says its minimum iOS is 15.1 and the binary linked for this app
+says 17.0, and the upload comes back "Invalid Bundle ... does not support the
+minimum OS Version specified in the Info.plist" (90208). The first upload of
+build 11 got exactly that, and nothing local warns of it. `testflight.sh`
+now sets every embedded framework's plist to what its binary says before
+the export, and fails if altool prints UPLOAD FAILED, which it does with
+exit status 0.
+
+**The licence.** The engine is AGPL, without the "app permission" homr itself
+gives. Version 2.4 build 11 went to the internal TestFlight group with that
+question open, on Ryan's word (2026-12-14: "we can worry about that later").
+It has to be settled before this goes to the App Store: either the port's
+author adds homr's app permission to his package, or this app is released
+under the AGPL. The source of everything in the build is in this repository
+either way. The charts card says "Uses homr
+(https://github.com/liebharc/homr), licensed under AGPL-3.0", the words
+homr's permission asks for.
+
+**Measured** (2026-12-14):
+
+| where | what | result |
+| --- | --- | --- |
+| Mac (Intel i7), the engine's own command line, release build, CPU | `photo-band-room-march.png`, 3024 x 4032 | 16 of 16 bars identical to the PDF's, 52 notes, 24 s (the staff finder is 13 s of it) |
+| same | `photo-small-band-room-march.png` | 16 of 16, 24 s |
+| same | ten real pictures (#100) | 6 read as music, 3 no staff found, 1 bad staff geometry. homr itself: 5, and the sixth is the page with a dynamic on it, which read once the vocabulary had the token |
+| simulator, debug build, CPU | the test photo through `PhotoReader` | 56 notes and rests, every bar right, 325 s. A debug build runs the engine's Swift unoptimized, which is all of that time |
+| simulator, debug build, CoreML | the same | 3 staves found, 69 WRONG notes |
+| iPhone 16 Pro, iOS 27.2, optimized build, CPU | the test photo through `PhotoReader`, picked up from the app's Documents | 16 of 16 bars identical to the PDF's, 56 notes and rests each with a place, 3 staves: 0.2 s to start and 6.9 s to read |
+| same phone, CoreML | the same | 16 of 16 as well: 10.1 s to start (the first time, compiling the encoder) and 12.8 s to read |
+
+**The models run on the CPU** (`PhotoReader.processor`), because on a real
+phone it is the faster of the two and both are right: 7 seconds a page
+against 23. CoreML is the engine's own default; it stays behind
+`-photoEngine coreML` in a debug build. In the Intel simulator CoreML reads
+the test photo WRONG (69 notes), which is the simulator and not CoreML, and
+is one more reason the tests run the CPU. Not measured: an older phone, an
+iPad, memory, and any photo a student took. To measure on a phone,
+unlocked (a locked phone takes no development build and launches nothing):
+build Release with `SWIFT_ACTIVE_COMPILATION_CONDITIONS=DEBUG` (optimized,
+with the file log and the launch arguments), copy a picture into the app's
+Documents with `devicectl device copy to`, launch with `-- <bundle id>
+-startTab scales -openChart <name>.png -photoEngine cpu` and then `coreML`,
+and read `Documents/diagnostic.log` back: each read writes `[OMR]` lines
+with its seconds, staves and notes. The reading itself is in `Library/
+Application Support/Charts/<name>.reading.json`.
+
+**Check a change** with `HomrReaderTests`: the symbols recorded for the test
+photo have to come out as the sample chart's sixteen bars with no engine at
+all, and then the engine itself reads the photo file in the simulator and
+has to say the same. The second is slow in the simulator, three to five
+minutes, because a debug build runs the engine's Swift unoptimized. It
+writes its reading to the simulator's tmp and prints where: that file is
+`Fixtures/reading-phone-band-room-march.json`, which `make-golden.sh` and
+`check-score.js` hold the website's converter to, so copy it over when the
+engine's answer changes.
+
 ## The wavetable cache
 
 `SawtoothTable` caches single-cycle band-limited sawtooths by harmonic count.
@@ -1887,16 +2011,15 @@ reads as broken.
 Recorded here and in issue #2, per its requirement that anything not carried
 over is a conscious decision with a reason.
 
-- **A photo of the page is read by a different reader on each side, for now**
-  (#100). The website hands a photo to homr (https://github.com/liebharc/homr)
-  running in the browser, because the reader below read none of ten real
-  pictures of sheet music and homr read five. The iOS app still flattens a
-  photo and reads it as a scan (#98). It cannot take the website's copy:
-  homr-web is AGPL-only, and the app may not fetch models, so iOS needs ONNX
-  Runtime, the models in the bundle and a Swift port of homr under homr's own
-  app permission. `Import/MusicXMLScore.swift` is the half that is done: it
-  turns an engine's reading into a `Score` and is the same code the website
-  runs.
+- **A photo of the page is read by homr on both sides, by two different
+  programs** (#100). The website runs homr-web in the browser and downloads
+  the models on a first photo. The app may download nothing and cannot take
+  homr-web (AGPL-only), so it runs a Swift port of homr with the models in
+  the bundle: "A photo read by homr" above. The two meet at
+  `Import/MusicXMLScore.swift`, which turns either engine's reading into a
+  `Score` and is the same code on both. They do not run the same models
+  (the website's port is on homr's 396, the app's on 617), so the same photo
+  can read a little differently in each.
 
 - **The drill's text field becomes a tap grid** (#5). Typing "Bb4" on a phone
   keyboard while holding a mellophone is the wrong input for the situation. Same

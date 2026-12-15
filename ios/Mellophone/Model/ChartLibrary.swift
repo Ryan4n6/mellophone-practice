@@ -125,6 +125,8 @@ final class ChartLibrary: ObservableObject {
                 if files.fileExists(atPath: destination.path) {
                     try files.removeItem(at: destination)
                 }
+                // A photo's reading under this name is not this file's.
+                try? files.removeItem(at: ScoreImporter.readingURL(for: destination))
                 try files.copyItem(at: resolved, to: destination)
             } catch {
                 copyError = error
@@ -171,14 +173,21 @@ final class ChartLibrary: ObservableObject {
     /// Keep a chart that was made here: the PDF `PicturePages` built from
     /// the student's pictures. The same rule as a picked file, a name already
     /// here is replaced.
+    ///
+    /// A chart an engine read (#100) keeps what the engine said beside it,
+    /// `<name>.reading.json`: the page is a photo, and reading it again
+    /// would take the engine and half a minute every time it is opened.
     @discardableResult
-    func add(pdf: Data, named name: String) throws -> Chart {
+    func add(pdf: Data, named name: String, reading: ChartReading? = nil) throws -> Chart {
         try files.createDirectory(at: directory, withIntermediateDirectories: true)
         // Never over a chart that is already there: a photo called "Fight
         // Song" must not replace the director's PDF of the same name.
         let destination = directory.appendingPathComponent(unusedName(Self.fileName(name))).appendingPathExtension("pdf")
         do {
             try pdf.write(to: destination, options: .atomic)
+            if let reading {
+                try JSONEncoder().encode(reading).write(to: ScoreImporter.readingURL(for: destination), options: .atomic)
+            }
         } catch {
             Log.store.error("[CHARTS] could not keep \(destination.lastPathComponent, privacy: .public): \(error.localizedDescription, privacy: .public)")
             throw error
@@ -214,6 +223,9 @@ final class ChartLibrary: ObservableObject {
     func remove(_ chart: Chart) {
         do {
             try files.removeItem(at: chart.url)
+            // Its reading goes with it, or a later chart of the same name
+            // would open as this one's music.
+            try? files.removeItem(at: ScoreImporter.readingURL(for: chart.url))
             Log.store.info("[CHARTS] removed \(chart.id, privacy: .public)")
         } catch {
             Log.store.error("[CHARTS] could not remove \(chart.id, privacy: .public): \(error.localizedDescription, privacy: .public)")
