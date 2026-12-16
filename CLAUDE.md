@@ -324,8 +324,8 @@ are taken and a sixth becomes a "More" list.
   reads it wrong. Not measured: an older phone, an iPad, a student's photo.
   Check a change with `HomrReaderTests` (five minutes of it is the engine
   reading one photo in a debug build). **The licence is open**: the
-  port has no App Store permission, build 11 went to TestFlight on Ryan's
-  word with that unsettled, and it must be settled before an App Store
+  port has no App Store permission, builds 11 and 12 went to TestFlight on
+  Ryan's word with that unsettled, and it must be settled before an App Store
   submission.
 - **A photo of the page is flattened, then read as a scan** (#98,
   `Import/PhotoFlattener.swift`, `PhotoLevels.swift`, `PicturePages.swift`).
@@ -381,10 +381,11 @@ are taken and a sixth becomes a "More" list.
   17:05Z), listed in es-MX, es-ES, fr-FR and fr-CA with screenshots in
   each. Before it: 2.2 build 8 (hand claps, #55, 2026-10-26), 2.1 build 7
   (#51) and 2.0 build 4 (#7, 2026-10-24),
-  apps.apple.com/us/app/honk-it-up/id6802899812. **2.4 build 11 is on
-  TestFlight for the internal group only** (the photo reader, #100,
-  2026-12-14): not submitted, and it cannot be until the engine's licence is
-  settled. The next build is 12. Each next
+  apps.apple.com/us/app/honk-it-up/id6802899812. **2.4 build 12 is on
+  TestFlight for the internal group only** (the photo reader, #100, build
+  11 on 2026-12-14; photos made level, #106, build 12 on 2026-12-16): not
+  submitted, and it cannot be until the engine's licence is settled. The
+  next build is 13. Each next
   version goes through the same steps. The submit steps and what went wrong on the way are in
   `ios/README.md` under "Submitting to the App Store". The App Store
   screenshots show the sample chart; retake them the same way if the chart or
