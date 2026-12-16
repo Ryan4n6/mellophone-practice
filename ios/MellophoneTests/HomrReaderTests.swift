@@ -129,18 +129,35 @@ final class HomrReaderTests: XCTestCase {
             // Its own five lines, about 45 of the picture's 2400 rows, and not
             // the box around a staff that slopes.
             XCTAssertTrue((0.012...0.03).contains(box.h), "a staff is a small part of the page tall, not \(box.h)")
-            // This photo was taken at an angle: every staff ends about 80
-            // rows lower on the right than it starts on the left.
-            let tilt = try XCTUnwrap(box.tilt, "the engine says how a staff lies")
-            XCTAssertTrue((0.02...0.05).contains(tilt), "the staves of this photo drop to the right, not \(tilt)")
+            // This photo was taken at an angle, every staff ending 60 to 80
+            // rows lower on the right than it starts on the left, and the
+            // page that is kept is the photo made level (#106).
+            XCTAssertNil(box.tilt, "a staff of the kept page is level")
         }
-        // The reading, for scripts/score-golden: the website's converter is
-        // held to this one on it (Fixtures/reading-phone-band-room-march.json).
-        let kept = FileManager.default.temporaryDirectory.appendingPathComponent("reading-phone-band-room-march.json")
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.sortedKeys]
-        try encoder.encode(read.reading).write(to: kept)
-        print("[OMR] test reading written to \(kept.path)")
+        // Each staff is where the engine found its middle before the picture
+        // moved: build 11 kept that reading, tilts and all, and it is the
+        // fixture both converters are held to.
+        let before = try JSONDecoder().decode(ChartReading.self, from: Data(contentsOf: try fixture("reading-phone-band-room-march", "json")))
+        for (box, was) in zip(page.staves, try XCTUnwrap(before.pages.first).staves) {
+            XCTAssertEqual(box.cy, was.cy, accuracy: 0.002)
+            XCTAssertEqual(box.h, was.h, accuracy: 0.002)
+            XCTAssertEqual(box.w, was.w, accuracy: 0.01)
+        }
+        // And the picture itself is level: the staff's five lines are on the
+        // same rows a third of the way in from each end. Measured in the page
+        // that was kept, by nothing the app uses.
+        let keptPage = try XCTUnwrap(CGPDFDocument(CGDataProvider(data: read.pdf as CFData)!)?.page(at: 1))
+        let picture = try gray(of: keptPage, width: 1800)
+        for box in page.staves {
+            let left = try XCTUnwrap(staffMiddle(in: picture, box: box, at: box.cx - box.w * 0.3), "five lines on the left")
+            let right = try XCTUnwrap(staffMiddle(in: picture, box: box, at: box.cx + box.w * 0.3), "five lines on the right")
+            print(String(format: "[OMR] kept staff at %.4f: its middle is on row %.1f on the left and %.1f on the right", box.cy, left, right))
+            XCTAssertEqual(left, right, accuracy: 3, "the staff is level in the kept page")
+            XCTAssertEqual((left + right) / 2, box.cy * Double(picture.height), accuracy: 4, "and where its box says")
+        }
+        let keptPDF = FileManager.default.temporaryDirectory.appendingPathComponent("photo-level-band-room-march.pdf")
+        try read.pdf.write(to: keptPDF)
+        print("[OMR] kept page written to \(keptPDF.path)")
 
         let score = MusicXMLScore.build(read.reading)
         let sample = try XCTUnwrap(ScoreImporter.read(url: try sampleChart()))
@@ -157,6 +174,50 @@ final class HomrReaderTests: XCTestCase {
         XCTAssertEqual(bars(of: again), bars(of: sample))
         library.remove(chart)
         XCTAssertFalse(FileManager.default.fileExists(atPath: ScoreImporter.readingURL(for: chart.url).path), "the reading goes with its chart")
+    }
+
+    /// A page of a PDF as greys, top row first.
+    private func gray(of page: CGPDFPage, width: Int) throws -> (pixels: [UInt8], width: Int, height: Int) {
+        let box = page.getBoxRect(.mediaBox)
+        let height = Int((Double(width) * box.height / box.width).rounded())
+        var pixels = [UInt8](repeating: 255, count: width * height)
+        let drawn: Bool = pixels.withUnsafeMutableBytes { bytes in
+            guard let context = CGContext(data: bytes.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width,
+                                          space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return false }
+            context.scaleBy(x: CGFloat(width) / box.width, y: CGFloat(height) / box.height)
+            context.drawPDFPage(page)
+            return true
+        }
+        XCTAssertTrue(drawn)
+        return (pixels, width, height)
+    }
+
+    /// The row a staff's middle is on at one x: the middle of the rows that
+    /// are ink right across a band 60 columns wide, which only a staff line
+    /// is. Nil unless that is five runs of rows.
+    private func staffMiddle(in picture: (pixels: [UInt8], width: Int, height: Int), box: PageReading.StaffBox, at x: Double) -> Double? {
+        let centre = Int(x * Double(picture.width)), half = 30
+        let middle = box.cy * Double(picture.height), reach = box.h * Double(picture.height) * 0.75
+        let top = max(0, Int(middle - reach)), bottom = min(picture.height - 1, Int(middle + reach))
+        guard centre - half >= 0, centre + half < picture.width, bottom > top else { return nil }
+        var sum = 0
+        for y in top...bottom { for column in (centre - half)...(centre + half) { sum += Int(picture.pixels[y * picture.width + column]) } }
+        let paper = Double(sum) / Double((bottom - top + 1) * (2 * half + 1))
+        var lines: [Double] = [], run: [Int] = []
+        for y in top...(bottom + 1) {
+            var ink = 0
+            if y <= bottom {
+                for column in (centre - half)...(centre + half) where Double(picture.pixels[y * picture.width + column]) < paper * 0.85 { ink += 1 }
+            }
+            if ink >= (2 * half + 1) * 7 / 10 {
+                run.append(y)
+            } else if !run.isEmpty {
+                lines.append(Double(run.reduce(0, +)) / Double(run.count))
+                run = []
+            }
+        }
+        guard lines.count == 5 else { return nil }
+        return (lines[0] + lines[4]) / 2
     }
 
     /// A photo is seldom level. The note's box has to follow the staff down

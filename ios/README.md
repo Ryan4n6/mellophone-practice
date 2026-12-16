@@ -1825,12 +1825,34 @@ its pixels to the engine, and takes back the first voice's symbols and a grid
 for every staff. `HomrMusicXML` writes those symbols as MusicXML, so what is
 kept is the SHAPE the website keeps (`ChartReading`: MusicXML, a box per
 staff with its tilt, an x per note) and `MusicXMLScore` is the one converter for both
-products. The page that is kept is the photo itself, as a JPEG in a PDF 612
+products. The page that is kept is the photo made level (below), as a JPEG in a PDF 612
 points wide, and the reading rides beside it as `<name>.reading.json`.
 `ScoreImporter` opens a chart with a reading from the reading and never asks
 the engine again. Removing a chart removes its reading.
 
-**A photo is seldom level, and the reading says how each staff lies.** The
+**The kept page is the photo made level (#106).** A photo is seldom level,
+and a part whose staves slope across the card is hard to read. The engine's
+grid says how each staff lies, so `PageLevel` (`Import/PageLevel.swift`)
+moves the picture up or down, column by column, until every staff's middle
+line is straight: by the staff's own slope at the staff, by a blend of its
+neighbours' between staves, and never sideways, so a note's x is still what
+the engine said. The reading then has level boxes with no `tilt`. It is the
+website's `levelPixels` in `index.html`, the same arithmetic: change one and
+change the other.
+
+| measured on the test photo, 1800 x 2400 | |
+|---|---|
+| each staff's drop across its width, as taken | 75, 80 and 60 rows |
+| the same staves in the levelled picture, measured by the website's `staffLie` | -2, 2 and -2 rows |
+| time to level, release build on this Mac | 0.11 s |
+
+What it does not do: a page that curls stays curled (a straight line per
+staff is what is measured), and stems keep the lean the camera gave them.
+Build 11 kept the photo as taken with a `tilt` on every staff; those charts
+still open, and the next paragraph is how. `HomrReaderTests` measures the
+kept PDF's staves with nothing the app uses and expects them level.
+
+**A reading can say how each staff lies.** The
 test photo's staves end 80 rows lower on the right than they start on the
 left, twice their own height. A staff's box in the reading is its own five
 lines at the middle of its width (`h` is top line to bottom line), and

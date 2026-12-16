@@ -153,15 +153,33 @@ enum PhotoReader {
                                                    bytesPerRow: picture.width * 4) { step in
                     progress(base + share * step.fraction)
                 }
-                let page = reading(of: result, picture: picture)
-                staves += page.staves.count
-                pages.append(page)
-                kept.append(picture)
+                var page = reading(of: result, picture: picture)
                 let line = "[OMR] picture \(index + 1) of \(opened.count): \(picture.width) x \(picture.height), "
                     + "\(page.staves.count) staves, \(page.columns.count) notes and rests, "
                     + String(format: "%.1f s", Date().timeIntervalSince(pageStarted))
                 Log.score.info("\(line, privacy: .public)")
                 note(line)
+                // The page that is kept is the photo made level (#106): the
+                // engine's grid says how each staff lies, and the picture is
+                // moved until each is straight. If that cannot be done the
+                // photo is kept as it was taken, with its staves' tilts.
+                let levelling = Date()
+                if let level = levelled(picture, staves: page.staves) {
+                    let done = "[OMR] picture \(index + 1) of \(opened.count): \(page.staves.count) staves made level in "
+                        + String(format: "%.1f s", Date().timeIntervalSince(levelling))
+                        + ", the steepest dropped \(PageLevel.steepest(page.staves, height: picture.height)) rows"
+                    Log.score.info("\(done, privacy: .public)")
+                    note(done)
+                    page.staves = PageLevel.boxes(page.staves, width: picture.width, height: picture.height)
+                    kept.append(level)
+                } else {
+                    let failed = "[OMR] picture \(index + 1) of \(opened.count) could not be made level, so it is kept as it was taken"
+                    Log.score.error("\(failed, privacy: .public)")
+                    note(failed)
+                    kept.append(picture)
+                }
+                staves += page.staves.count
+                pages.append(page)
             } catch {
                 // One picture with no music in it does not lose the others:
                 // page two of a part may be the back of page one.
@@ -271,10 +289,22 @@ enum PhotoReader {
         return Picture(image: image, width: width, height: height, rgbx: pixels)
     }
 
-    /// One page per picture, the picture itself, `pagePoints` wide. It is the
-    /// photo and not a cleaned drawing of it: the student sees the page they
-    /// photographed, and the boxes are drawn where the engine found the notes
-    /// on it. A JPEG, which CoreGraphics puts in the PDF as it is, or a page
+    /// The picture with every staff made level, or nil where no staff says
+    /// how it lies or no image can be made of the result.
+    private static func levelled(_ picture: Picture, staves: [PageReading.StaffBox]) -> Picture? {
+        guard let pixels = PageLevel.pixels(picture.rgbx, width: picture.width, height: picture.height, staves: staves),
+              let provider = CGDataProvider(data: pixels as CFData),
+              let image = CGImage(width: picture.width, height: picture.height, bitsPerComponent: 8, bitsPerPixel: 32,
+                                  bytesPerRow: picture.width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                                  bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue),
+                                  provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent) else { return nil }
+        return Picture(image: image, width: picture.width, height: picture.height, rgbx: pixels)
+    }
+
+    /// One page per picture, the picture itself made level, `pagePoints`
+    /// wide. It is the photo and not a cleaned drawing of it: the student
+    /// sees the page they photographed, and the boxes are drawn where the
+    /// engine found the notes on it. A JPEG, which CoreGraphics puts in the PDF as it is, or a page
     /// would be several megabytes.
     private static func pdf(of pictures: [Picture]) -> Data? {
         let data = NSMutableData()

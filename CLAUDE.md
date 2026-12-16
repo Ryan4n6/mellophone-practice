@@ -312,10 +312,13 @@ are taken and a sixth becomes a "More" list.
   and the website's `ChartReading` beside it (`<name>.reading.json`), so
   `MusicXMLScore.swift` is the one converter on both products. homr gives
   only the BOTTOM number of a time signature; the top is worked out from the
-  bars. A staff's box carries its `tilt`, because a photo is seldom level
-  and the note's box has to follow the staff down the page: the engine's
-  grid says it here, and the website measures it in the pixels
-  (`staffLie`). The models run on the **CPU** (`PhotoReader.processor`): measured
+  bars. **The kept page is the photo made level** (#106,
+  `Import/PageLevel.swift`, the website's `levelPixels`): the engine's grid
+  says how each staff lies, and the picture is moved up or down, column by
+  column, until every staff's middle line is straight, so the reading's
+  boxes are level and carry no `tilt`. Build 11 kept the photo as taken with
+  a `tilt` on every staff, and those charts still open: the converter slides
+  each note down a tilted staff. A curled page stays curled. The models run on the **CPU** (`PhotoReader.processor`): measured
   on an iPhone 16 Pro on 2026-12-14 it read the test photo right in 7
   seconds, against 23 through CoreML, and in the Intel simulator CoreML
   reads it wrong. Not measured: an older phone, an iPad, a student's photo.

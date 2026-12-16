@@ -106,6 +106,7 @@
 		949EEC334695526E79131A65 /* ScalesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 566DACCC67FE59122A3F79C3 /* ScalesView.swift */; };
 		951CE618C16009453F2397D3 /* PracticeLog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7762749D71CA2D7650D97483 /* PracticeLog.swift */; };
 		976472C9F7AC01BC84753163 /* jumps-ds.pdf in Resources */ = {isa = PBXBuildFile; fileRef = 246437E0EC7A5B801C27147B /* jumps-ds.pdf */; };
+		9A86CFA4632F63BADA238F5D /* PageLevel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F51371E3F74511B38820066 /* PageLevel.swift */; };
 		9AD105D57627FD3C5B2DD50D /* PracticeLogTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BCC2EA3F6985BBABE3729D2 /* PracticeLogTests.swift */; };
 		9ECA9AB43C382EAE80804050 /* SampleChartTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 514635DE527240A573DCC3F3 /* SampleChartTests.swift */; };
 		9FD43EEDDD262349B6A8940E /* ScalePlayerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B90534C4BED046A4EA9D9322 /* ScalePlayerTests.swift */; };
@@ -218,6 +219,7 @@
 		5D88560B0E1E20FECDB7F20B /* CardStrips.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardStrips.swift; sourceTree = "<group>"; };
 		5DAE0C426C6F6F4A84E05508 /* TonePlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TonePlayer.swift; sourceTree = "<group>"; };
 		5F0E9BE595F7C237F48B77A3 /* FingeringChartView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FingeringChartView.swift; sourceTree = "<group>"; };
+		5F51371E3F74511B38820066 /* PageLevel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PageLevel.swift; sourceTree = "<group>"; };
 		5F609236596F9A659F2B9AD4 /* Instrument.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Instrument.swift; sourceTree = "<group>"; };
 		5FDCF38AFFA8DC91D41755B4 /* models */ = {isa = PBXFileReference; lastKnownFileType = folder; name = models; path = Models/models; sourceTree = SOURCE_ROOT; };
 		61C887FF9BBCE76278638BEF /* MusicFontTable.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MusicFontTable.swift; sourceTree = "<group>"; };
@@ -431,6 +433,7 @@
 				422102F28CCCE051180820F5 /* MusicSymbol.swift */,
 				DA7EF0DF8A597B710BE09F17 /* MusicXMLScore.swift */,
 				CB62C6D2F22EBC77DBCE094C /* PageGeometry.swift */,
+				5F51371E3F74511B38820066 /* PageLevel.swift */,
 				5C96DA2680827170DC7A35B6 /* PDFGlyphReader.swift */,
 				A268193745F40A09133686DA /* PhotoFlattener.swift */,
 				FE1A902D45941749B4A3E722 /* PhotoLevels.swift */,
@@ -755,6 +758,7 @@
 				826778BC22FC48FE99536828 /* OrientationLock.swift in Sources */,
 				3E1D23336755011968BAA14F /* PDFGlyphReader.swift in Sources */,
 				1B3D5906747B1F0432BC77B5 /* PageGeometry.swift in Sources */,
+				9A86CFA4632F63BADA238F5D /* PageLevel.swift in Sources */,
 				63CFDB87FD81C4F7E6E73670 /* PartPlayer.swift in Sources */,
 				BEB29B892962DDA7100ADBD3 /* PartTimeline.swift in Sources */,
 				DA06C8CE23C62BDAA8B135EF /* PartView.swift in Sources */,
@@ -891,7 +895,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 11;
+				CURRENT_PROJECT_VERSION = 12;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = 88JY59HYPS;
 				ENABLE_NS_ASSERTIONS = NO;
@@ -1005,7 +1009,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 11;
+				CURRENT_PROJECT_VERSION = 12;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = 88JY59HYPS;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
