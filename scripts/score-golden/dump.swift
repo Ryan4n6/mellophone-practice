@@ -8,6 +8,8 @@
 //   dump <file.pdf>               the score, then the part's timeline
 //   dump <photo.png>              what the flattener makes of a photo (#98),
 //                                 then the chart it becomes, as above
+//   dump <reading.json>           the chart an engine's reading of a photo
+//                                 becomes (#100), as above
 //   GEOM=<page> dump <file.pdf>   one page's glyphs and paths
 import AVFoundation
 import CoreGraphics
@@ -22,7 +24,8 @@ func f(_ d: Double) -> String { String(format: "%.4f", d) }
 // the flattened page and the page at the ink level the vote kept, each
 // picture as a sum over every pixel (FNV-1a). Then the photo is made into the
 // chart the app would keep and read like any other.
-if url.pathExtension.lowercased() != "pdf" {
+let isReading = url.pathExtension.lowercased() == "json"
+if url.pathExtension.lowercased() != "pdf" && !isReading {
     func sum(_ pixels: [UInt8]) -> String {
         var h: UInt32 = 2_166_136_261
         for b in pixels { h = (h ^ UInt32(b)) &* 16_777_619 }
@@ -63,6 +66,11 @@ if let spec = env["GEOM"] {
 }
 
 func readScore() -> Score {
+    if isReading {
+        guard let data = try? Data(contentsOf: url),
+              let reading = try? JSONDecoder().decode(ChartReading.self, from: data) else { print("ERROR notAReading"); exit(0) }
+        return MusicXMLScore.build(reading)
+    }
     do { return try ScoreImporter.readOrThrow(url: url) } catch { print("ERROR \(error)"); exit(0) }
 }
 let score = readScore()

@@ -45,7 +45,7 @@ footer { color: var(--text-dim); font-size: 13px; margin-top: 40px; }
 <main>
 
   <h1>Honk It Up!</h1>
-  <p class="sub">Privacy policy. Last updated 13 December 2026.</p>
+  <p class="sub">Privacy policy. Last updated 14 December 2026.</p>
 
   <div class="card">
     <p class="lead">This app collects nothing.</p>
@@ -122,6 +122,17 @@ footer { color: var(--text-dim); font-size: 13px; margin-top: 40px; }
   own handling of the traffic it carries is described in
   <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare's privacy policy</a>.
   The iOS app is not part of this: it makes no network requests at all.</p>
+
+  <p>One thing in the web version is fetched after the page has loaded, and
+  only if you add a photo of your music. A photo is read by
+  <a href="https://github.com/liebharc/homr">homr</a>, an open source music
+  reader, which runs in your browser, on your device. The first time you add a
+  photo the browser downloads the reader (from the site itself) and its models
+  (from honkitup.themassfellers.com), about 150 MB in all, and keeps them, so
+  it happens once. Those downloads are counted like any other file, as
+  described above. Your photo is not part of it: it is read on your device and
+  is never sent anywhere. What the reader is and where its source is are in
+  <a href="omr/README.txt">omr/README.txt</a>.</p>
 
   <h2>Changes</h2>
   <p>If a future version of the app ever collected anything, this page and the

@@ -319,6 +319,8 @@ body {
 .app-plug .btn[hidden] { display: none; }
 .app-plug .btn-row { margin: 12px 0 0; }
 .app-plug h2 { margin-bottom: 6px; }
+.chart-credit { margin-top: 10px; text-align: center; }
+.chart-credit a { color: var(--text-dim); }
 .btn {
   flex: 1;
   padding: 12px 8px;
@@ -1314,6 +1316,9 @@ body.arcade .scale-item { padding: 12px 14px; }
           <button class="btn btn-primary" onclick="chartNamed(true)">Add</button>
           <button class="btn btn-secondary" onclick="chartNamed(false)">Cancel</button>
         </div>
+        <!-- Said before the download, not during it (#100). Hidden once the
+             reader has been fetched (askChartName). -->
+        <p class="scale-desc" id="chartNamingNote">The first photo downloads the photo reader, about 150 MB, once. Wi-Fi is best. Your photo never leaves this device.</p>
       </div>
       <!-- image/* is what makes a phone offer its photo library and its
            camera beside its files; several pictures are the pages of one
@@ -1321,6 +1326,8 @@ body.arcade .scale-item { padding: 12px 14px; }
       <label class="btn btn-primary chart-add" id="chartAdd">&#xFF0B; Add a chart
         <input type="file" accept="application/pdf,.pdf,image/*" multiple hidden onchange="chartPicked(this)">
       </label>
+      <!-- Credit where it is due, and where the reader's source is (#100). -->
+      <p class="scale-desc chart-credit">Photos are read on this device by homr, an open source music reader (AGPL-3.0). <a href="omr/README.txt" target="_blank" rel="noopener">About the photo reader</a></p>
     </div>
     <!-- The chosen scale sits ABOVE the list (#92). It was under it, which was
          fine at ten exercises; at twenty-three a tap on a phone changed nothing
@@ -3604,6 +3611,352 @@ function readScore(bytes, name = 'the chart', opened = null) {
   console.info(`[IMPORT] read ${name}: ${pages.length} pages, ${score.events.length} events, ${score.suspectMeasures.size} suspect measures`);
   score.raster = raster;
   return { score, doc, pages };
+}
+
+// ===================== A READING FROM AN ENGINE (#100) =====================
+// MusicXMLScore.swift, line for line. A photo of a page is not read by the
+// reader above: it was built on our own engraving and read none of ten real
+// pictures. A photo goes to homr (omr/, its own program in its own worker),
+// and what homr says is kept with the chart as a reading: one page's
+// MusicXML, its staff boxes and the x of every note head. This turns a
+// reading into the same score every other chart is, and nothing of the
+// engine's code is in it. scripts/check-score.js holds it to the Swift.
+
+// As much of XML as an engine writes: elements, attributes and text. A
+// worker has no parser, and the two products have to read one file one way.
+function xmlParse(source) {
+  const unescape = s => s.indexOf('&') < 0 ? s : s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
+  const make = name => ({
+    name, attributes: {}, children: [], value: '',
+    child(n) { return this.children.find(c => c.name === n) || null; },
+    text(n) { const c = this.child(n); return c ? c.value.trim() : null; },
+    number(n) { const t = this.text(n); if (t === null || t === '') return null; const v = Number(t); return Number.isFinite(v) ? v : null; },
+  });
+  const root = make('');
+  const stack = [root];
+  let i = 0;
+  const skipPast = end => { const at = source.indexOf(end, i); i = at < 0 ? source.length : at + end.length; };
+  while (i < source.length) {
+    if (source[i] !== '<') {
+      const next = source.indexOf('<', i), stop = next < 0 ? source.length : next;
+      stack[stack.length - 1].value += unescape(source.slice(i, stop));
+      i = stop;
+      continue;
+    }
+    if (source.startsWith('<?', i)) { skipPast('?>'); continue; }
+    if (source.startsWith('<!--', i)) { skipPast('-->'); continue; }
+    if (source.startsWith('<!', i)) { skipPast('>'); continue; }
+    i++;
+    const closing = source[i] === '/';
+    if (closing) i++;
+    let tag = '', quote = null;
+    while (i < source.length && (quote !== null || source[i] !== '>')) {
+      const c = source[i];
+      if (c === '"' || c === "'") { if (quote === null) quote = c; else if (quote === c) quote = null; }
+      tag += c; i++;
+    }
+    i++;
+    if (closing) { if (stack.length > 1) stack.pop(); continue; }
+    const empty = tag.endsWith('/');
+    if (empty) tag = tag.slice(0, -1);
+    const element = make(/^\S*/.exec(tag)[0]);
+    let rest = tag.slice(element.name.length);
+    for (;;) {
+      const equals = rest.indexOf('=');
+      if (equals < 0) break;
+      const key = rest.slice(0, equals).trim();
+      let after = rest.slice(equals + 1).replace(/^\s+/, '');
+      const mark = after[0];
+      if (mark !== '"' && mark !== "'") break;
+      after = after.slice(1);
+      const close = after.indexOf(mark);
+      if (close < 0) break;
+      element.attributes[key] = unescape(after.slice(0, close));
+      rest = after.slice(close + 1);
+    }
+    stack[stack.length - 1].children.push(element);
+    if (!empty) stack.push(element);
+  }
+  return root.children;
+}
+
+const MXL = { inkReach: 10.0, names: ['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'] };
+function mxlDiatonic(step, octave) { return octave * 7 + Math.max(0, LETTER_NAMES.indexOf(step)); }
+function mxlMidi(step, alter, octave) { return (octave + 1) * 12 + LETTER_SEMITONES[Math.max(0, LETTER_NAMES.indexOf(step))] + alter; }
+// The name the page spells. A double sharp or flat has no name the app
+// draws, so it is named as the pitch it sounds.
+function mxlSpell(step, alter, octave) {
+  if (alter === 0) return `${step}${octave}`;
+  if (alter === 1) return `${step}#${octave}`;
+  if (alter === -1) return `${step}b${octave}`;
+  const pitch = mxlMidi(step, alter, octave);
+  return `${MXL.names[((pitch % 12) + 12) % 12]}${Math.trunc(pitch / 12) - 1}`;
+}
+// The table's row for a written pitch, by pitch where the spelling has none.
+function mxlResolve(name, pitch, alter) {
+  const exact = NOTES.find(n => n.name === name);
+  if (exact) return exact;
+  const candidates = NOTES.filter(n => sbMidiNumber(n) === pitch);
+  const accidental = alter > 0 ? '#' : alter < 0 ? 'b' : '';
+  return candidates.find(n => n.accidental === accidental) || candidates[0] || null;
+}
+// The staves that are lines of the part. A page of grand staves has two
+// boxes to a line and the upper one is read.
+function mxlLineBoxes(page) {
+  const breaks = page.musicXml.split('new-system="yes"').length - 1;
+  const boxes = page.staves.slice().sort((a, b) => a.cy - b.cy);
+  if (boxes.length === 2 * (breaks + 1) && breaks + 1 >= 1 && boxes.length >= 2) return boxes.filter((_, i) => i % 2 === 0);
+  return boxes;
+}
+// The bars of one line as spans of x: a bar starts half way between the last
+// head of the bar before it and its own first, and a bar with no head the
+// engine placed shares what is left evenly with its neighbours.
+function mxlBarSpans(bars, left, right, width) {
+  if (!bars.length) return [];
+  const edges = new Array(bars.length + 1).fill(null);
+  edges[0] = left;
+  edges[bars.length] = Math.max(left, right);
+  for (let i = 1; i < bars.length; i++) {
+    if (bars[i - 1].hi !== null && bars[i].lo !== null) edges[i] = (bars[i - 1].hi + bars[i].lo) / 2 * width;
+  }
+  const known = edges.map((e, i) => e !== null ? i : -1).filter(i => i >= 0);
+  for (let i = 0; i < edges.length; i++) {
+    if (edges[i] !== null) continue;
+    const a = known.filter(k => k < i).pop(), b = known.find(k => k > i);
+    edges[i] = edges[a] + (edges[b] - edges[a]) * (i - a) / (b - a);
+  }
+  // An engine's x can run backwards by a hair where two bars are tight.
+  for (let i = 1; i < edges.length; i++) edges[i] = Math.max(edges[i], edges[i - 1]);
+  return bars.map((b, i) => ({ measure: b.measure, x0: edges[i], x1: edges[i + 1] }));
+}
+
+// reading: { engine, pages: [{ musicXml, staves: [{cx, cy, w, h, tilt?}], columns, width, height }] }
+// tilt is how much further down the page a staff is at its right end than at
+// its left, as a share of the page's height: the iOS engine says, homr-web
+// does not, and a staff with none is taken as level.
+function musicXmlScore(reading) {
+  const events = [], systems = [], meters = new Map(), units = new Map(), repeats = makeRepeats();
+  let first = null, voiceCount = 0, measure = 0, onset = 0.0;
+  // What carries from one page to the next: a part does not print its key
+  // and meter again at the top of page two.
+  let divisions = 1.0, key = 0, time = { beats: 4, unit: 4 }, clef = 'treble', leftOut = 0;
+  const blank = (at, beats, bar, voice) => ({ note: null, writtenName: '', outOfRangeName: null, onsetBeats: at, durationBeats: beats, measure: bar, voice, tiedFromPrevious: false, place: null, isClap: false });
+
+  reading.pages.forEach((page, pageIndex) => {
+    const elements = xmlParse(page.musicXml);
+    // Every <note> of the document has a column, whichever part it is in.
+    let noteNumber = 0;
+    const partwise = elements.find(e => e.name === 'score-partwise');
+    const part = partwise ? partwise.children.find(e => e.name === 'part') : null;
+    const lines = mxlLineBoxes(page);
+    let line = 0;
+    const onLine = Array.from({ length: Math.max(lines.length, 1) }, () => []);
+    const firstSystem = systems.length;
+    const pageEvents = [];
+    let pageFirstMeasure = true;
+
+    for (const node of part ? part.children : []) {
+      if (node.name !== 'measure') continue;
+      measure += 1;
+      let multiRest = 1, cursor = 0.0, reach = 0.0, lastOnset = 0.0;
+      const heads = [];
+      for (const child of node.children) {
+        switch (child.name) {
+          case 'print':
+            // The first measure of a page starts its first line whether or
+            // not the engine says so.
+            if (child.attributes['new-system'] === 'yes' && !pageFirstMeasure) line += 1;
+            break;
+          case 'attributes': {
+            const d = child.number('divisions');
+            if (d !== null && d > 0) divisions = d;
+            const k = child.child('key');
+            if (k && k.number('fifths') !== null) key = Math.trunc(k.number('fifths'));
+            const t = child.child('time');
+            if (t && t.number('beats') !== null && t.number('beat-type') !== null && t.number('beats') >= 1 && t.number('beat-type') >= 1) {
+              time = { beats: Math.trunc(t.number('beats')), unit: Math.trunc(t.number('beat-type')) };
+            }
+            // The clef of staff 1: a grand staff's second clef is the left
+            // hand's, and that staff is not read.
+            const c = child.children.find(e => e.name === 'clef' && (e.attributes.number === undefined ? '1' : e.attributes.number) === '1');
+            if (c && c.text('sign') !== null) clef = c.text('sign') === 'F' ? 'bass' : 'treble';
+            const style = child.child('measure-style');
+            if (style && style.number('multiple-rest') !== null && style.number('multiple-rest') >= 2) multiRest = Math.trunc(style.number('multiple-rest'));
+            break;
+          }
+          case 'barline': {
+            const repeat = child.child('repeat');
+            if (repeat && repeat.attributes.direction !== undefined) {
+              if (repeat.attributes.direction === 'forward') repeats.starts.add(measure); else repeats.ends.add(measure);
+            }
+            const ending = child.child('ending');
+            if (ending && ending.attributes.type === 'start') {
+              const times = (ending.attributes.number || '').split(/[^0-9]+/).filter(Boolean).map(Number);
+              if (times.length) repeats.endings.set(measure, times);
+            }
+            break;
+          }
+          case 'backup':
+            cursor -= child.number('duration') || 0;
+            break;
+          case 'forward':
+            cursor += child.number('duration') || 0;
+            reach = Math.max(reach, cursor);
+            break;
+          case 'note': {
+            const got = noteNumber < page.columns.length ? page.columns[noteNumber] : null;
+            const column = got === undefined ? null : got;
+            noteNumber += 1;
+            // A grace note takes no time, and a part plays without it.
+            if (child.child('grace')) break;
+            const duration = child.number('duration') || 0;
+            const chord = child.child('chord') !== null;
+            const at = chord ? lastOnset : cursor;
+            if (!chord) { lastOnset = cursor; cursor += duration; reach = Math.max(reach, cursor); }
+            const staff = child.number('staff');
+            if ((staff === null ? 1 : staff) !== 1) { leftOut += 1; break; }
+            const pitch = child.child('pitch'), notations = child.child('notations');
+            const tied = child.children.concat(notations ? notations.children : [])
+              .some(e => (e.name === 'tie' || e.name === 'tied') && e.attributes.type === 'stop');
+            heads.push({ onset: at, duration, rest: child.child('rest') !== null, clap: child.child('unpitched') !== null,
+              step: pitch && pitch.text('step') !== null ? pitch.text('step') : '',
+              alter: Math.trunc(pitch && pitch.number('alter') !== null ? pitch.number('alter') : 0),
+              octave: Math.trunc(pitch && pitch.number('octave') !== null ? pitch.number('octave') : 4), tied, column });
+            break;
+          }
+          default: break;
+        }
+      }
+      pageFirstMeasure = false;
+      if (first === null) first = { key, time, clef };
+      const unit = time.unit / 4 / divisions;
+      const beatsPerMeasure = time.beats;
+      const lineIndex = Math.min(line, Math.max(lines.length - 1, 0));
+
+      // A bar with nothing in it is a bar of rest: it is on the page and the
+      // bar numbers count it.
+      if (!heads.length) {
+        heads.push({ onset: 0, duration: beatsPerMeasure / unit, rest: true, clap: false, step: '', alter: 0, octave: 4, tied: false, column: null });
+        reach = Math.max(reach, beatsPerMeasure / unit);
+      }
+
+      // A multi-bar rest, one bar at a time, as the page's own bar numbers
+      // count it (buildScore does the same).
+      if (multiRest > 1) {
+        const column = heads[0].column;
+        const bars = [];
+        for (let bar = 0; bar < multiRest; bar++) {
+          pageEvents.push({ event: events.length, line: lineIndex, column, step: null });
+          events.push(blank(onset, beatsPerMeasure, measure + bar, 0));
+          meters.set(measure + bar, beatsPerMeasure);
+          units.set(measure + bar, time.unit);
+          onset += beatsPerMeasure;
+          bars.push({ measure: measure + bar, lo: bar === 0 ? column : null, hi: bar === 0 ? column : null });
+        }
+        measure += multiRest - 1;
+        if (lineIndex < onLine.length) onLine[lineIndex].push(...bars);
+        continue;
+      }
+
+      meters.set(measure, beatsPerMeasure);
+      units.set(measure, time.unit);
+      // One moment at a time, top note first.
+      const byOnset = new Map();
+      heads.forEach((h, index) => { if (!byOnset.has(h.onset)) byOnset.set(h.onset, []); byOnset.get(h.onset).push(index); });
+      const moments = [...byOnset.entries()].sort((a, b) => a[0] - b[0]);
+      let lo = null, hi = null;
+      for (const [when, group] of moments) {
+        let sounding = group.filter(i => !heads[i].rest);
+        // A rest in one voice under a note in the other is not a rest.
+        if (!sounding.length) sounding = [group[0]];
+        sounding.sort((a, b) => {
+          const pa = mxlMidi(heads[a].step, heads[a].alter, heads[a].octave), pb = mxlMidi(heads[b].step, heads[b].alter, heads[b].octave);
+          return pa === pb ? a - b : pb - pa;
+        });
+        voiceCount = Math.max(voiceCount, sounding.length);
+        sounding.forEach((index, voice) => {
+          const head = heads[index];
+          const beats = head.rest && head.duration === 0 ? beatsPerMeasure : head.duration * unit;
+          const event = blank(onset + when * unit, beats, measure, voice);
+          let step = null;
+          if (head.rest || head.clap || head.step === '') {
+            event.isClap = head.clap && !head.rest;
+          } else {
+            const name = mxlSpell(head.step, head.alter, head.octave);
+            const resolved = mxlResolve(name, mxlMidi(head.step, head.alter, head.octave), head.alter);
+            if (!resolved) console.info(`[OMR] ${name} in measure ${measure} is outside the table, kept as a named event`);
+            event.note = resolved;
+            event.writtenName = name;
+            event.outOfRangeName = resolved ? null : name;
+            event.tiedFromPrevious = head.tied;
+            step = mxlDiatonic(head.step, head.octave);
+          }
+          if (head.column !== null) { lo = Math.min(lo === null ? head.column : lo, head.column); hi = Math.max(hi === null ? head.column : hi, head.column); }
+          pageEvents.push({ event: events.length, line: lineIndex, column: head.column, step });
+          events.push(event);
+        });
+      }
+      onset += reach * unit;
+      if (lineIndex < onLine.length) onLine[lineIndex].push({ measure, lo, hi });
+    }
+
+    // Where each line is on the kept page, and each bar on its line.
+    lines.forEach((box, index) => {
+      const left = (box.cx - box.w / 2) * page.width, right = (box.cx + box.w / 2) * page.width;
+      // PDF space has y up, a picture has it down.
+      const top = (1 - (box.cy - box.h / 2)) * page.height;
+      const bottom = (1 - (box.cy + box.h / 2)) * page.height;
+      const halfSpace = (top - bottom) / 8;
+      const above = index > 0 ? (1 - (lines[index - 1].cy + lines[index - 1].h / 2)) * page.height : page.height;
+      const below = index + 1 < lines.length ? (1 - (lines[index + 1].cy - lines[index + 1].h / 2)) * page.height : 0;
+      // Half way to the next line, and never more than five spaces.
+      // A tilted staff's ends are that much over and under its middle, and
+      // the strip has to hold all of it.
+      const lean = Math.abs(box.tilt || 0) / 2 * page.height;
+      const inkTop = Math.min(top + lean + MXL.inkReach * halfSpace, (top + above) / 2);
+      const inkBottom = Math.max(bottom - lean - MXL.inkReach * halfSpace, (bottom + below) / 2);
+      systems.push({ page: pageIndex, lineYs: [0, 1, 2, 3, 4].map(i => bottom + i * 2 * halfSpace), x0: left, x1: Math.max(left, right),
+        halfSpace, inkTop, inkBottom, bars: mxlBarSpans(onLine[index], left, right, page.width) });
+    });
+    // Each event on its line: its head's x where the engine gave one, and
+    // its height from its own pitch, which is exact where the x is only close.
+    const bottomStep = clef === 'bass' ? 18 : 30;   // G2, E4: the bottom line
+    lines.forEach((_, lineIndex) => {
+      const mine = pageEvents.filter(e => e.line === lineIndex);
+      const place = systems[firstSystem + lineIndex];
+      const known = mine.map((e, i) => e.column !== null ? i : -1).filter(i => i >= 0);
+      mine.forEach((entry, k) => {
+        let x;
+        if (entry.column !== null) x = entry.column * page.width;
+        else {
+          // Between its neighbours that have one, by position.
+          const before = known.filter(i => i < k).pop(), after = known.find(i => i > k);
+          const x0 = before !== undefined ? mine[before].column * page.width : place.x0;
+          const x1 = after !== undefined ? mine[after].column * page.width : place.x1;
+          const i0 = before !== undefined ? before : -1, i1 = after !== undefined ? after : mine.length;
+          x = x0 + (x1 - x0) * (k - i0) / (i1 - i0);
+        }
+        // How far the staff has dropped by this x on a tilted page.
+        const box = lines[lineIndex];
+        const drop = box.w > 0 ? (box.tilt || 0) * (x / page.width - box.cx) / box.w * page.height : 0;
+        const level = entry.step !== null ? place.lineYs[0] + (entry.step - bottomStep) * place.halfSpace : place.lineYs[2];
+        const y = level - drop;
+        events[entry.event].place = { system: firstSystem + lineIndex, x, y };
+      });
+    });
+    console.info(`[OMR] page ${pageIndex + 1}: ${lines.length} line(s) placed, ${line + 1} written, through bar ${measure}`);
+    if (lines.length !== line + 1) console.error(`[OMR] page ${pageIndex + 1}: the engine wrote ${line + 1} line(s) and boxed ${lines.length}, so the boxes on the page may sit on the wrong line`);
+  });
+  if (leftOut > 0) console.info(`[OMR] ${leftOut} note(s) on a second staff were left out: one line is read`);
+
+  const opening = first || { key: 0, time: { beats: 4, unit: 4 }, clef: 'treble' };
+  // sbSuspectMeasures logs under [IMPORT], which is the rule and the words
+  // the Swift twin's own copy follows.
+  const score = makeScore({ events, timeSignature: opening.time, keySignature: opening.key, clef: opening.clef, voiceCount,
+    suspectMeasures: sbSuspectMeasures(events, meters), unreadableSymbols: [], beatUnits: units, tempos: [], systems, repeats });
+  score.raster = true;
+  console.info(`[OMR] ${events.length} events over ${measure} measures from ${reading.engine}, ${score.suspectMeasures.size} suspect`);
+  return score;
 }
 
 // Generated from ios/Mellophone/Import/RasterDigitTemplates.swift (#58), itself
@@ -6335,15 +6688,20 @@ function picturePdf(pages) {
   object(2, `<< /Type /Pages /Kids [${pages.map((_, i) => `${3 + 3 * i} 0 R`).join(' ')}] /Count ${pages.length} >>`);
   pages.forEach((page, i) => {
     const image = page.image;
-    const width = page.space ? Math.max(1, swiftRound(image.width * PICTURE_SPACE_POINTS / page.space)) : 612;
+    // A page kept as the JPEG it is (#100) says how wide it is itself.
+    const width = page.points ? page.points : page.space ? Math.max(1, swiftRound(image.width * PICTURE_SPACE_POINTS / page.space)) : 612;
     const height = image.height * width / image.width;
     const n = 3 + 3 * i;
     object(n, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${number(width)} ${number(height)}] /Resources << /XObject << /Im0 ${n + 2} 0 R >> >> /Contents ${n + 1} 0 R >>`);
     const draw = `q ${number(width)} 0 0 ${number(height)} 0 0 cm /Im0 Do Q`;
     object(n + 1, `<< /Length ${draw.length} >>\nstream\n${draw}\nendstream`);
-    const data = page.deflated || image.pixels;
+    const data = page.jpeg || page.deflated || image.pixels;
     offsets[n + 2] = length;
-    text(`${n + 2} 0 obj\n<< /Type /XObject /Subtype /Image /Width ${image.width} /Height ${image.height} /ColorSpace /DeviceGray /BitsPerComponent 8 /Interpolate false${page.deflated ? ' /Filter /FlateDecode' : ''} /Length ${data.length} >>\nstream\n`);
+    // A photo read by an engine (#100) is kept as a JPEG: nothing reads its
+    // ink level, it is only looked at, and a lossless 12 megapixel page is
+    // ten times the size.
+    if (page.jpeg) text(`${n + 2} 0 obj\n<< /Type /XObject /Subtype /Image /Width ${image.width} /Height ${image.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${data.length} >>\nstream\n`);
+    else text(`${n + 2} 0 obj\n<< /Type /XObject /Subtype /Image /Width ${image.width} /Height ${image.height} /ColorSpace /DeviceGray /BitsPerComponent 8 /Interpolate false${page.deflated ? ' /Filter /FlateDecode' : ''} /Length ${data.length} >>\nstream\n`);
     bytes(data);
     text('\nendstream\nendobj\n');
   });
@@ -7250,6 +7608,7 @@ const STRINGS = {
    },
    "%lld to %lld": "%1$lld a %2$lld",
    "A sousaphone is fingered the same. With a fourth valve, play 4 for low F and C, and 2+4 for low E and B.": "El sousafón se digita igual. Con un cuarto pistón, toca 4 para el Fa y el Do graves, y 2+4 para el Mi y el Si graves.",
+   "About the photo reader": "Acerca del lector de fotos",
    "Accuracy": "Precisión",
    "Add a chart": "Agregar una partitura",
    "All": "Todas",
@@ -7271,11 +7630,16 @@ const STRINGS = {
    "Chromatic Exercise 2": "Ejercicio cromático 2",
    "Chromatic Exercise 3": "Ejercicio cromático 3",
    "Chromatic Exercise 4": "Ejercicio cromático 4",
+   "Could not get the photo reader. It is a one time download of about 150 MB. Get on Wi-Fi and add the photo again.": "No se pudo descargar el lector de fotos. Es una descarga única de unos 150 MB. Conéctate al wifi y agrega la foto otra vez.",
    "Free on the App Store. No signal needed, no account, no ads, and the metronome keeps going with your screen locked.": "Gratis en el App Store. Sin señal, sin cuenta y sin anuncios, y el metrónomo sigue sonando con la pantalla bloqueada.",
    "Get the app": "Descargar la app",
+   "Getting the photo reader. This happens once and is about 150 MB.": "Descargando el lector de fotos. Pasa una sola vez y son unos 150 MB.",
    "Honk It Up! for iPhone": "Honk It Up! para iPhone",
    "Not now": "Ahora no",
    "One sharp. It starts down low, so keep the air moving and the bottom notes full.": "Un sostenido. Empieza en lo grave, así que no dejes de soplar y mantén llenas las notas de abajo.",
+   "Photos are read on this device by homr, an open source music reader (AGPL-3.0).": "Las fotos se leen en este dispositivo con homr, un lector de música de código abierto (AGPL-3.0).",
+   "Reading picture %@ of %@": "Leyendo la imagen %1$@ de %2$@",
+   "The first photo downloads the photo reader, about 150 MB, once. Wi-Fi is best. Your photo never leaves this device.": "La primera foto descarga el lector de fotos, unos 150 MB, una sola vez. Mejor con wifi. Tu foto nunca sale de este dispositivo.",
    "Two sharps. It sits in the middle of your horn, where your sound is best, so listen to it.": "Dos sostenidos. Queda en el centro de tu instrumento, donde mejor suenas, así que escúchate.",
    "Three sharps. This is where the fingerings stop being the easy ones, so take it slowly at first.": "Tres sostenidos. Aquí las digitaciones dejan de ser las fáciles, así que al principio tócala despacio.",
    "Four sharps. The top half is where people guess. Play it slowly enough that you never have to.": "Cuatro sostenidos. En la mitad de arriba es donde la gente adivina. Tócala tan despacio que nunca tengas que hacerlo.",
@@ -7549,6 +7913,7 @@ const STRINGS = {
    },
    "%lld to %lld": "%1$lld à %2$lld",
    "A sousaphone is fingered the same. With a fourth valve, play 4 for low F and C, and 2+4 for low E and B.": "Le soubassophone a les mêmes doigtés. Avec un quatrième piston, joue 4 pour le fa et le do graves, et 2+4 pour le mi et le si graves.",
+   "About the photo reader": "À propos du lecteur de photos",
    "Accuracy": "Précision",
    "Add a chart": "Ajouter une partition",
    "All": "Toutes",
@@ -7570,11 +7935,16 @@ const STRINGS = {
    "Chromatic Exercise 2": "Exercice chromatique 2",
    "Chromatic Exercise 3": "Exercice chromatique 3",
    "Chromatic Exercise 4": "Exercice chromatique 4",
+   "Could not get the photo reader. It is a one time download of about 150 MB. Get on Wi-Fi and add the photo again.": "Impossible de télécharger le lecteur de photos. C'est un téléchargement unique d'environ 150 Mo. Connecte-toi au Wi-Fi et ajoute la photo à nouveau.",
    "Free on the App Store. No signal needed, no account, no ads, and the metronome keeps going with your screen locked.": "Gratuit sur l'App Store. Sans réseau, sans compte et sans pub, et le métronome continue quand l'écran est verrouillé.",
    "Get the app": "Télécharger l'app",
+   "Getting the photo reader. This happens once and is about 150 MB.": "Téléchargement du lecteur de photos. Une seule fois, environ 150 Mo.",
    "Honk It Up! for iPhone": "Honk It Up! pour iPhone",
    "Not now": "Plus tard",
    "One sharp. It starts down low, so keep the air moving and the bottom notes full.": "Un dièse. Elle commence dans le grave, alors garde l'air en mouvement et les notes du bas bien pleines.",
+   "Photos are read on this device by homr, an open source music reader (AGPL-3.0).": "Les photos sont lues sur cet appareil par homr, un lecteur de musique open source (AGPL-3.0).",
+   "Reading picture %@ of %@": "Lecture de l'image %1$@ sur %2$@",
+   "The first photo downloads the photo reader, about 150 MB, once. Wi-Fi is best. Your photo never leaves this device.": "La première photo télécharge le lecteur de photos, environ 150 Mo, une seule fois. Le Wi-Fi est préférable. Ta photo ne quitte jamais cet appareil.",
    "Two sharps. It sits in the middle of your horn, where your sound is best, so listen to it.": "Deux dièses. Elle se trouve au milieu de ton instrument, là où ton son est le plus beau, alors écoute-le.",
    "Three sharps. This is where the fingerings stop being the easy ones, so take it slowly at first.": "Trois dièses. C'est ici que les doigtés cessent d'être les plus faciles, alors joue-la lentement au début.",
    "Four sharps. The top half is where people guess. Play it slowly enough that you never have to.": "Quatre dièses. C'est dans la moitié du haut que l'on devine. Joue-la assez lentement pour ne jamais avoir à le faire.",
@@ -10393,10 +10763,13 @@ async function listCharts() {
     return all.sort((a, b) => a.added - b.added);
   } catch (e) { console.error(`[CHARTS] could not read the chart list: ${e.message}`); return []; }
 }
-async function saveChart(title, bytes) {
+// reading: what an engine read on a photo (#100), kept with the page so the
+// chart opens without the engine. A chart with none is read from its bytes.
+async function saveChart(title, bytes, reading = null) {
   const chart = { id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, title, bytes, added: Date.now() };
+  if (reading) chart.reading = reading;
   await chartTx('readwrite', s => s.put(chart));
-  console.info(`[CHARTS] added ${title}, ${bytes.length} bytes`);
+  console.info(`[CHARTS] added ${title}, ${bytes.length} bytes${reading ? `, with a reading by ${reading.engine}` : ''}`);
   return chart;
 }
 async function removeChart(chart) {
@@ -10525,6 +10898,7 @@ async function askChartName(pictures) {
   picturesWaiting = pictures;
   const field = document.getElementById('chartName');
   field.value = await unusedChartTitle(suggestedChartName(pictures[0]));
+  document.getElementById('chartNamingNote').hidden = !!localStorage.getItem('mello-omr-ready');
   document.getElementById('chartNaming').hidden = false;
   field.focus();
   field.select();
@@ -10539,10 +10913,93 @@ function chartNamed(add) {
   addPictures(pictures, typed || t('My part'));
 }
 
-// A picture file as gray pixels, turned the way the camera held it and no
-// bigger than 4032 on its long side: the browser decodes it, whatever kind
-// it is. Transparent parts read as paper.
-async function pictureGray(file) {
+// ---- a photo of the page, read by homr (#100) ---------------------------------
+// The reader this page was built with reads our own engraving and read none
+// of ten real pictures of sheet music. A photo goes to homr instead, which was
+// trained on camera pictures: on those ten it read five, and on our own test
+// photo all sixteen bars. homr is not this project's code and is not in this
+// file. It is omr/worker.js (homr-web, AGPL-3.0; omr/README.txt says what and
+// from where), started as a Worker of its own and spoken to in messages, the
+// way a page speaks to any other program. It runs on the student's device:
+// the picture goes nowhere. What does come over the network, once, is homr's
+// models, 100 to 160 MB, which homr-web keeps in the browser afterwards. It is
+// the one thing this page ever fetches, and only when a photo is added.
+const OMR_ENGINE = 'homr-web 0.6.3 (homr 0.7.0)';
+// Where the models are. The folder a model is in is its SHA-256, which the
+// worker checks, so a wrong or half file is never run. mello-omr-models
+// overrides it for scripts/check-photo.js and nothing else.
+const OMR_MODELS = 'https://honkitup.themassfellers.com/omr-models/';
+// Every page is a letter page wide; a reading says where things are as
+// fractions of the page, so the number only sets the scale of the PDF.
+const OMR_PAGE_POINTS = 612;
+// Long side of the picture kept and read. homr brings a page to its own
+// working size before reading it, so more than this is only a bigger file.
+const OMR_LONGEST_SIDE = 2400;
+const omr = { worker: null, starting: null, backend: null, nextId: 1, live: null };
+
+function omrModelsUrl() {
+  try { return localStorage.getItem('mello-omr-models') || OMR_MODELS; } catch (e) { return OMR_MODELS; }
+}
+// The worker dies with whatever it was doing, and the next photo starts one.
+function omrDrop(why) {
+  if (omr.worker) { try { omr.worker.terminate(); } catch (e) { /* already gone */ } }
+  const live = omr.live;
+  omr.worker = null; omr.starting = null; omr.live = null;
+  if (why) console.error(`[OMR] the reader stopped: ${why}`);
+  if (live) live.resolve({ ok: false, error: 'worker_lost', log: why || 'stopped' });
+}
+function omrStart() {
+  if (omr.starting) return omr.starting;
+  omr.starting = new Promise((resolve, reject) => {
+    if (typeof Worker === 'undefined') { reject(new Error('this browser has no workers')); return; }
+    let worker;
+    try { worker = new Worker(new URL('omr/worker.js', location.href), { type: 'module' }); }
+    catch (e) { reject(new Error(`the reader would not start: ${e.message}`)); return; }
+    omr.worker = worker;
+    let started = false;
+    const fail = why => { if (started) { omrDrop(why); return; } omrDrop(null); reject(new Error(why)); };
+    // The worker's own file is 12 MB and comes over the network the first time.
+    const timer = setTimeout(() => { if (!started) fail('no answer from the reader in two minutes'); }, 120000);
+    worker.onmessage = e => {
+      const d = e.data || {};
+      if (d.kind === 'ready') {
+        started = true; clearTimeout(timer); omr.backend = d.backend;
+        console.info(`[OMR] the reader is up: ${d.backend}, ${d.numThreads} thread(s) (${d.reason})`);
+        resolve(d);
+      } else if (d.kind === 'init-failed') { clearTimeout(timer); fail(d.message || 'the reader could not start'); }
+      else if (d.kind === 'progress') { if (omr.live && omr.live.id === d.id && omr.live.onProgress) omr.live.onProgress(d.progress || {}); }
+      else if (d.kind === 'result') { if (omr.live && omr.live.id === d.id) { const live = omr.live; omr.live = null; live.resolve(d.result); } }
+      else if (d.kind === 'error') fail(`protocol error: ${d.message}`);
+    };
+    worker.onerror = e => { clearTimeout(timer); fail(`the worker failed: ${e.message || 'no message'}`); };
+    worker.postMessage({ kind: 'init', settings: { baseUrl: new URL(omrModelsUrl(), location.href).href, prefer: 'webgpu', wasmPaths: new URL('omr/', location.href).href } });
+  });
+  return omr.starting;
+}
+// One page at a time. The answer is homr-web's own result: { ok, error,
+// musicXml, staves, noteColumns, crop, log }.
+function omrRead(blob, onProgress) {
+  return new Promise(resolve => {
+    if (!omr.worker) { resolve({ ok: false, error: 'worker_lost', log: 'no reader running' }); return; }
+    const id = omr.nextId++;
+    omr.live = { id, resolve, onProgress };
+    omr.worker.postMessage({ kind: 'recognize', id, page: blob, task: { kind: 'page', minTextScore: 0.5, ocr: false, textLayer: [] } });
+  });
+}
+// A few hundred megabytes of models and working memory, not held between photos.
+function omrStop() {
+  if (!omr.worker) return;
+  try { omr.worker.postMessage({ kind: 'close' }); } catch (e) { /* gone */ }
+  const worker = omr.worker;
+  omr.worker = null; omr.starting = null; omr.live = null;
+  setTimeout(() => { try { worker.terminate(); } catch (e) { /* gone */ } }, 500);
+  console.info('[OMR] the reader was let go');
+}
+
+// A picture file as a JPEG, turned the way the camera held it and no bigger
+// than OMR_LONGEST_SIDE: the one picture both read and kept, so where the
+// reader says a note is, is where it is on the page the student sees.
+async function pictureJpeg(file) {
   let source, width, height, release = () => {};
   if (typeof createImageBitmap === 'function') {
     source = await createImageBitmap(file, { imageOrientation: 'from-image' });
@@ -10561,92 +11018,182 @@ async function pictureGray(file) {
   }
   try {
     if (!(width > 0 && height > 0)) throw new Error('a picture with no size');
-    const scale = Math.min(1, PICTURE_LONGEST_SIDE / Math.max(width, height));
+    const scale = Math.min(1, OMR_LONGEST_SIDE / Math.max(width, height));
     const w = Math.max(1, Math.round(width * scale)), h = Math.max(1, Math.round(height * scale));
     const canvas = document.createElement('canvas');
     canvas.width = w; canvas.height = h;
-    const c = canvas.getContext('2d', { willReadFrequently: true });
+    const c = canvas.getContext('2d');
     if (!c) throw new Error('no canvas for a picture this size');
+    // Transparent parts read as paper.
     c.fillStyle = '#fff';
     c.fillRect(0, 0, w, h);
     c.drawImage(source, 0, 0, w, h);
-    const rgba = c.getImageData(0, 0, w, h).data;
-    const pixels = new Uint8Array(w * h);
-    for (let i = 0; i < pixels.length; i++) {
-      const r = rgba[4 * i], g = rgba[4 * i + 1], b = rgba[4 * i + 2];
-      pixels[i] = r === g && g === b ? r : Math.round(0.299 * r + 0.587 * g + 0.114 * b);
-    }
+    // The same pixels as greys, for measuring how each staff lies.
+    let gray = null;
+    try {
+      const rgba = c.getImageData(0, 0, w, h).data;
+      gray = new Uint8Array(w * h);
+      for (let i = 0, j = 0; i < gray.length; i++, j += 4) gray[i] = (rgba[j] * 299 + rgba[j + 1] * 587 + rgba[j + 2] * 114) / 1000;
+    } catch (e) { console.error(`[OMR] the picture's pixels could not be read, so its staves are taken as level: ${e.message}`); }
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.9));
     // A phone keeps a canvas's memory until it is made small again.
     canvas.width = canvas.height = 0;
-    return { width: w, height: h, pixels };
+    if (!blob) throw new Error('the browser would not make a JPEG of it');
+    return { blob, bytes: new Uint8Array(await blob.arrayBuffer()), width: w, height: h, gray };
   } finally { release(); }
 }
 
-// The flattening and the five reads that settle the ink level take seconds,
-// so they run in a worker made from the reader block, one of its own: the
-// chart worker may be reading a chart the student has just opened.
-function pictureWorker() {
-  if (typeof Worker === 'undefined' || typeof Blob === 'undefined') return null;
-  try {
-    const glue = `\nself.onmessage = e => { self.NOTES = e.data.notes;\n` +
-      `  try { const page = photoPage(e.data.gray, null); self.postMessage({ page }, [page.image.pixels.buffer]); }\n` +
-      `  catch (err) { console.error('[PHOTO] a picture broke the flattener: ' + err.message); self.postMessage({ error: err.message }); } };\n`;
-    return new Worker(URL.createObjectURL(new Blob([chartReaderSource() + glue], { type: 'text/javascript' })));
-  } catch (e) { console.error(`[PHOTO] no worker (${e.message}), flattening here`); return null; }
-}
-function flattenPicture(worker, gray) {
-  if (!worker) return Promise.resolve(photoPage(gray, null));
-  return new Promise((resolve, reject) => {
-    worker.onmessage = e => e.data.error ? reject(new Error(e.data.error)) : resolve(e.data.page);
-    worker.onerror = err => reject(new Error(err.message || 'the worker stopped'));
-    worker.postMessage({ gray, notes: NOTES }, [gray.pixels.buffer]);
-  });
-}
-// A page's pixels as a zlib stream, by the browser, off this thread. Null
-// where the browser has no CompressionStream: the page is kept as it is.
-async function deflateBytes(bytes) {
-  if (typeof CompressionStream === 'undefined') return null;
-  try {
-    const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate'));
-    return new Uint8Array(await new Response(stream).arrayBuffer());
-  } catch (e) { console.error(`[PHOTO] a page was not compressed (${e.message}), kept as it is`); return null; }
+// How a staff lies in the picture, measured inside the box homr-web drew
+// round it (#100). The box is the staff's outline: on a photo taken at an
+// angle it is as tall as the staff PLUS how far the staff drops across the
+// page, and it says nothing of which way. Read as a level staff, the test
+// photo's notes were boxed a whole staff away from themselves. So the
+// staff is looked for in the pixels: the drop that makes the rows of ink
+// sharpest is the staff's, and at that drop its five lines are five peaks
+// evenly spaced. Measured on the test photo turned to six angles, slopes
+// both ways and level: within two rows of 2400 of where the iOS engine's
+// own grid puts each staff. gray is one byte a pixel, paper light.
+// Returns the box as a reading keeps it (cy at cx, h the staff's own five
+// lines, tilt the drop across w as a share of the page's height), or null
+// where five lines are not found, and the box is then kept as it came.
+function staffLie(gray, width, height, box) {
+  const x0 = Math.max(0, Math.round((box.cx - box.w / 2) * width)), x1 = Math.min(width - 1, Math.round((box.cx + box.w / 2) * width));
+  const tall = box.h * height;
+  const y0 = Math.max(0, Math.floor((box.cy - box.h / 2) * height - 0.15 * tall)), y1 = Math.min(height - 1, Math.ceil((box.cy + box.h / 2) * height + 0.15 * tall));
+  const wide = x1 - x0, rows = y1 - y0 + 1;
+  if (wide < 40 || rows < 12) return null;
+  // Ink is what is well under the paper of its own column: a photo is lit
+  // unevenly, and one level for the whole page loses the dim side.
+  const xs = [], ys = [];
+  const step = Math.max(1, Math.floor(wide / 600));
+  for (let x = x0; x <= x1; x += step) {
+    let sum = 0;
+    for (let y = y0; y <= y1; y++) sum += gray[y * width + x];
+    const cut = 0.8 * sum / rows;
+    for (let y = y0; y <= y1; y++) if (gray[y * width + x] < cut) { xs.push((x - x0) / wide - 0.5); ys.push(y - y0); }
+  }
+  if (xs.length < 50) return null;
+  // The drop that makes the rows sharpest: with the staff level, its five
+  // lines are five rows full of ink and the rest nearly empty.
+  const reach = Math.ceil(tall);
+  const profile = drop => { const p = new Float64Array(rows + 2 * reach + 2); for (let i = 0; i < xs.length; i++) p[Math.round(ys[i] - drop * xs[i]) + reach]++; return p; };
+  const sharpness = drop => { const p = profile(drop); let score = 0; for (let r = 0; r < p.length; r++) score += p[r] * p[r]; return score; };
+  let best = 0, bestScore = -1;
+  // Every other row first, then the rows either side of the best.
+  for (let drop = -reach; drop <= reach; drop += 2) { const score = sharpness(drop); if (score > bestScore) { bestScore = score; best = drop; } }
+  for (const drop of [best - 1, best + 1]) { const score = sharpness(drop); if (score > bestScore) { bestScore = score; best = drop; } }
+  // Five lines evenly spaced: the comb that holds the most ink.
+  const p = profile(best), thick = new Float64Array(p.length);
+  for (let r = 1; r < p.length - 1; r++) thick[r] = p[r - 1] + p[r] + p[r + 1];
+  const guess = Math.max(2, (tall - Math.abs(best)) / 4);
+  let comb = null;
+  for (let gap = Math.max(2, 0.5 * guess); gap <= 1.6 * guess + 1; gap += 0.25) {
+    for (let top = 1; top + 4 * gap < p.length - 1; top++) {
+      let sum = 0, least = Infinity;
+      for (let i = 0; i < 5; i++) { const v = thick[Math.round(top + i * gap)]; sum += v; if (v < least) least = v; }
+      if (!comb || sum > comb.sum) comb = { sum, least, gap, top };
+    }
+  }
+  // Every one of the five has to be a line: a comb standing on a beam and
+  // four spaces is not a staff.
+  const columns = Math.floor(wide / step) + 1;
+  if (!comb || comb.least < 0.35 * columns) return null;
+  // Settle each line on its own peak, then the middle one and the spacing.
+  const peaks = [0, 1, 2, 3, 4].map(i => { const r = Math.round(comb.top + i * comb.gap); let a = 0, b = 0; for (let k = r - 2; k <= r + 2; k++) if (k >= 0 && k < p.length) { a += p[k] * k; b += p[k]; } return b > 0 ? a / b : r; });
+  const gap = (peaks[4] - peaks[0]) / 4, middle = (peaks[0] + peaks[4]) / 2 - reach + y0;
+  return { cx: box.cx, cy: middle / height, w: box.w, h: 4 * gap / height, tilt: best / height };
 }
 
+// homr-web says where things are inside the part of the picture it kept
+// (crop); a reading says it for the whole page.
+function omrPageReading(result, width, height) {
+  const crop = result.crop || { x0: 0, y0: 0, x1: 1, y1: 1 };
+  const sx = crop.x1 - crop.x0, sy = crop.y1 - crop.y0;
+  return {
+    musicXml: result.musicXml,
+    staves: (result.staves || []).map(b => ({ cx: crop.x0 + b.cx * sx, cy: crop.y0 + b.cy * sy, w: b.w * sx, h: b.h * sy })),
+    columns: (result.noteColumns || []).map(x => x === null || x === undefined ? null : crop.x0 + x * sx),
+    width, height,
+  };
+}
+// What the student is told while a page is read. The models stage is the
+// download, the first time, and seconds after that.
+function omrProgressWords(progress, index, count) {
+  if (progress.stage === 'models' && !localStorage.getItem('mello-omr-ready')) return t('Getting the photo reader. This happens once and is about 150 MB.');
+  return count > 1 ? t('Reading picture %@ of %@', String(index + 1), String(count)) : t('Reading the picture');
+}
+
+// Pictures of the pages of one part, in the order picked, as one chart: each
+// is read by homr, and the chart is the pictures and what homr read on them.
 async function addPictures(files, name) {
   if (chartsWorking) return;
-  chartsBusy(true, t('Reading the picture'));
+  const first = !localStorage.getItem('mello-omr-ready');
+  chartsBusy(true, first ? t('Getting the photo reader. This happens once and is about 150 MB.') : t('Reading the picture'));
   const started = Date.now();
-  const worker = pictureWorker();
+  let failure = 'noStaffFound';
   try {
-    // One picture at a time, start to finish: twelve photos held at once as
-    // pixels is more memory than a phone gives a page.
-    const pages = [];
-    for (const file of files) {
-      let gray;
-      try { gray = await pictureGray(file); } catch (e) { console.error(`[PHOTO] ${file.name} would not open: ${e.message}`); continue; }
-      const size = `${gray.width} x ${gray.height}`;
-      const page = await flattenPicture(worker, gray);
-      const deflated = await deflateBytes(page.image.pixels);
-      console.info(`[PHOTO] ${file.name}: ${size}, ${page.staves} staves, ${page.changed ? 'flattened' : 'kept'} to ${page.image.width} x ${page.image.height}, ink level ${page.cut}, ${deflated ? deflated.length : page.image.pixels.length} bytes`);
-      // Only what the writer needs is held on to once a page is compressed.
-      pages.push(deflated ? { image: { width: page.image.width, height: page.image.height }, space: page.space, deflated } : { image: page.image, space: page.space });
+    // One picture at a time, start to finish: a phone does not have the
+    // memory for twelve photos and a reader at once.
+    const pages = [], readings = [];
+    for (let index = 0; index < files.length; index++) {
+      const file = files[index];
+      let picture;
+      try { picture = await pictureJpeg(file); } catch (e) { console.error(`[PHOTO] ${file.name} would not open: ${e.message}`); failure = 'cannotOpenFile'; continue; }
+      // Started for the first picture that opens, so a file that is not a
+      // picture costs nobody a 150 MB download.
+      if (!omr.worker) { try { await omrStart(); } catch (e) { failure = 'noReader'; throw e; } }
+      const began = Date.now();
+      const result = await omrRead(picture.blob, p => chartsBusy(true, omrProgressWords(p, index, files.length)));
+      if (!result || !result.ok) {
+        const error = result ? result.error : 'no answer';
+        console.error(`[OMR] ${file.name} was not read: ${error}${result && result.log ? ` (${String(result.log).slice(-200)})` : ''}`);
+        failure = error === 'engine_missing' || error === 'worker_lost' ? 'noReader' : error === 'not_music' || error === 'tablature_only' ? 'noReadableNotation' : 'noStaffFound';
+        if (failure === 'noReader') break;
+        continue;
+      }
+      const height = OMR_PAGE_POINTS * picture.height / picture.width;
+      const reading = omrPageReading(result, OMR_PAGE_POINTS, height);
+      console.info(`[OMR] ${file.name}: ${picture.width} x ${picture.height}, ${reading.staves.length} staves, ${reading.columns.length} notes, read in ${((Date.now() - began) / 1000).toFixed(1)} s on ${omr.backend}`);
+      // Each staff as it lies in the photo, so a note is boxed where it is.
+      if (picture.gray) {
+        const measuring = Date.now();
+        let found = 0, steepest = 0;
+        reading.staves = reading.staves.map(box => {
+          const lie = staffLie(picture.gray, picture.width, picture.height, box);
+          if (!lie) return box;
+          found += 1;
+          if (Math.abs(lie.tilt) > Math.abs(steepest)) steepest = lie.tilt;
+          return lie;
+        });
+        console.info(`[OMR] ${file.name}: ${found} of ${reading.staves.length} staves measured in the picture in ${Date.now() - measuring} ms, the steepest drops ${Math.round(steepest * picture.height)} rows` + (found < reading.staves.length ? '; the rest are taken as level' : ''));
+        picture.gray = null;
+      }
+      readings.push(reading);
+      pages.push({ jpeg: picture.bytes, image: { width: picture.width, height: picture.height }, points: OMR_PAGE_POINTS });
     }
-    if (!pages.length) throw new Error(`none of ${files.length} picture(s) opened`);
-    const chart = await saveChart(await unusedChartTitle(name), picturePdf(pages));
-    console.info(`[CHARTS] ${name}: ${pages.length} page(s) from ${files.length} picture(s) in ${((Date.now() - started) / 1000).toFixed(1)} s`);
+    if (!pages.length) throw new Error(`none of ${files.length} picture(s) was read`);
+    const reading = { engine: OMR_ENGINE, pages: readings };
+    // Made into a chart here, before it is kept: a reading with no note in
+    // it is a failure to say now, not a chart that opens empty.
+    const score = musicXmlScore(reading);
+    if (!score.events.some(eventHasPitch)) { failure = 'noStaffFound'; throw new Error('the reader found no notes'); }
+    const chart = await saveChart(await unusedChartTitle(name), picturePdf(pages), reading);
+    try { localStorage.setItem('mello-omr-ready', '1'); } catch (e) { /* asked again next time */ }
+    console.info(`[CHARTS] ${name}: ${pages.length} page(s) from ${files.length} picture(s), ${score.pageBars.length} bars, in ${((Date.now() - started) / 1000).toFixed(1)} s`);
     chartsBusy(false);
     await buildChartsCard();
     openChart(chart);
   } catch (e) {
     console.error(`[CHARTS] no chart made from pictures for ${name}: ${e.message}`);
-    chartsBusy(false, chartFailureMessage('cannotOpenFile'));
+    chartsBusy(false, chartFailureMessage(failure));
   } finally {
-    if (worker) worker.terminate();
+    omrStop();
   }
 }
 
 // One sentence per failure, each sending the student somewhere different.
 function chartFailureMessage(error) {
+  if (error === 'noReader') return t('Could not get the photo reader. It is a one time download of about 150 MB. Get on Wi-Fi and add the photo again.');
   if (error === 'noReadableNotation') return t('This file has no music in it the app can find. It reads the PDF a notation program made, an ePrint, a scan, or a photo of a printed page.');
   if (error === 'noStaffFound') return t('Could not find a staff on this page. If it is a photo, lay the page flat in good light, fill the picture with the music, hold still and take it again.');
   return t('Could not open that file. Save it to this device first, then add it again.');
@@ -10701,6 +11248,18 @@ function readChartBytes(bytes, name) {
   });
 }
 
+function readChartReading(reading, name) {
+  try {
+    const score = musicXmlScore(reading);
+    if (!score.events.length) { console.error(`[OMR] the reading kept with ${name} has no music in it`); return { error: 'noStaffFound' }; }
+    console.info(`[OMR] ${name} opened from its reading by ${reading.engine}: ${score.events.length} events`);
+    return { score };
+  } catch (e) {
+    console.error(`[OMR] the reading kept with ${name} broke: ${e.message}`);
+    return { error: 'cannotOpenFile' };
+  }
+}
+
 // ---- the chart screen: what is selected (PartModel.swift) --------------------
 const part = {
   chart: null, score: null, doc: null, rows: [], from: 1, to: 1, loop: false, voice: 0, voiceCount: 1,
@@ -10716,7 +11275,9 @@ async function openChart(chart) {
   syncInstrumentChips();
   showChartState('loading');
   const started = Date.now();
-  const result = await readChartBytes(chart.bytes, chart.title);
+  // A photo was read once, by homr, when it was added (#100): what homr said
+  // is the chart, and the reader in this page is not asked.
+  const result = chart.reading ? readChartReading(chart.reading, chart.title) : await readChartBytes(chart.bytes, chart.title);
   if (part.chart !== chart) return;
   if (result.error) {
     document.getElementById('chartFailure').textContent = chartFailureMessage(result.error);

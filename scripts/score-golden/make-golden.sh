@@ -54,6 +54,10 @@ done
 for photo in "$FIX"/photo-*.png; do
   dump "$photo" "$HERE/$(basename "$photo" .png).txt"
 done
+# What an engine read on a photo (#100): the chart that reading becomes.
+for reading in "$FIX"/reading-*.json; do
+  dump "$reading" "$HERE/$(basename "$reading" .json).txt"
+done
 if compgen -G "$FIX/local/*.pdf" > /dev/null; then
   mkdir -p "$FIX/local/golden"
   for pdf in "$FIX"/local/*.pdf; do dump "$pdf" "$FIX/local/golden/$(basename "$pdf" .pdf | tr ' ' '_').txt"; done

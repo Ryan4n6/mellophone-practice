@@ -66,6 +66,9 @@ self.addEventListener('fetch', event => {
   if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
   const key = cacheKey(request);
   if (key.endsWith('/sw.js')) return;
+  // The photo reader's models (#100) are 100 to 160 MB and the reader keeps
+  // them itself; a second copy here would double what a phone has to hold.
+  if (new URL(request.url).pathname.includes('/omr-models/')) return;
 
   event.respondWith((async () => {
     const cache = await caches.open(CACHE);

@@ -28,6 +28,55 @@
 
 export const ORIGIN = 'https://ryan4n6.github.io/mellophone-practice';
 
+// The photo reader's models (#100): five files, 212 MB, homr's own
+// (https://github.com/liebharc/homr, weights CC BY-SA 4.0), kept as the
+// assets of one release of this repository so they are not in git and not in
+// every Pages deploy. A browser cannot fetch a release asset itself (GitHub
+// sends no CORS header on the way to it), and the github.io address has to
+// be able to fetch them from here, so this hands them out: any origin may
+// read them, they never change (the folder in the address is the file's
+// SHA-256, which the reader checks), and the edge keeps a copy.
+export const MODELS = 'https://github.com/Ryan4n6/mellophone-practice/releases/download/omr-models-1';
+export function modelSource(pathname) {
+  const m = /^\/omr-models\/[0-9a-f]{64}\/([A-Za-z0-9_.-]+\.onnx)$/.exec(pathname);
+  return m ? `${MODELS}/${m[1]}` : null;
+}
+async function model(request, env, url, ctx) {
+  const source = modelSource(url.pathname);
+  if (!source) { count(env, request, url, 404); return new Response('', { status: 404 }); }
+  // One copy per file, whichever of the two names asked for it.
+  const key = new Request('https://honkitup.themassfellers.com' + url.pathname);
+  const kept = typeof caches !== 'undefined' && caches.default ? caches.default : null;
+  if (kept) {
+    const hit = await kept.match(key);
+    if (hit) { count(env, request, url, 200); return request.method === 'HEAD' ? new Response(null, hit) : hit; }
+  }
+  let upstream;
+  try { upstream = await fetch(source, { redirect: 'follow' }); }
+  catch (e) {
+    console.error(`[EDGE] model ${url.pathname} unreachable: ${e}`);
+    count(env, request, url, 502);
+    return new Response('', { status: 502 });
+  }
+  if (!upstream.ok) {
+    console.error(`[EDGE] GitHub said ${upstream.status} for model ${url.pathname}`);
+    count(env, request, url, upstream.status);
+    return new Response('', { status: upstream.status === 404 ? 404 : 502 });
+  }
+  const headers = new Headers({
+    'content-type': 'application/octet-stream',
+    'cache-control': 'public, max-age=31536000, immutable, no-transform',
+    'access-control-allow-origin': '*',
+  });
+  const length = upstream.headers.get('content-length');
+  if (length) headers.set('content-length', length);
+  const out = new Response(upstream.body, { status: 200, headers });
+  if (kept && ctx && request.method === 'GET') ctx.waitUntil(kept.put(key, out.clone()).catch(e => console.error(`[EDGE] model ${url.pathname} not kept at the edge: ${e}`)));
+  count(env, request, url, 200);
+  console.log(`[EDGE] model ${url.pathname.slice(-40)} served from GitHub, ${length || '?'} bytes`);
+  return request.method === 'HEAD' ? new Response(null, out) : out;
+}
+
 // Request headers worth passing on: what to send back and in what form, and
 // the cache validators that let a revalidation be a 304. Nothing else of the
 // visitor's goes to GitHub that the github.io address would not get anyway.
@@ -40,6 +89,9 @@ const PASS = ['accept', 'accept-encoding', 'if-none-match', 'if-modified-since',
 // fetch of the page that is neither a navigation nor that is a link preview,
 // a crawler or a scanner, and in the first hour live those were most of them.
 export function kindOf(request, path) {
+  // A model is fetched once per browser, the first time a photo is added
+  // (#100), so this counts people who tried the photo reader.
+  if (path.startsWith('/omr-models/')) return 'model';
   const mode = request.headers.get('sec-fetch-mode');
   const page = path === '/' || path === '/index.html';
   if (mode === 'navigate') return page ? 'open' : 'navigate-other';
@@ -89,7 +141,7 @@ export function count(env, request, url, status) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (url.protocol === 'http:') {
       url.protocol = 'https:';
@@ -98,6 +150,7 @@ export default {
     if (request.method !== 'GET' && request.method !== 'HEAD') {
       return new Response('', { status: 405, headers: { Allow: 'GET, HEAD' } });
     }
+    if (url.pathname.startsWith('/omr-models/')) return model(request, env, url, ctx);
     const headers = new Headers();
     for (const name of PASS) if (request.headers.has(name)) headers.set(name, request.headers.get(name));
     let upstream;
