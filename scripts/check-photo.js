@@ -33,7 +33,11 @@ const FIX = path.join(ROOT, 'ios', 'MellophoneTests', 'Fixtures');
 const MODELS = path.join(ROOT, 'omr-models');
 // RECORDED=1 runs on the reader's recorded answer even where the models are:
 // fifteen seconds, and everything the page itself does to a photo.
-const REAL = !process.env.RECORDED && fs.existsSync(MODELS) && fs.readdirSync(MODELS).filter(n => n.endsWith('.onnx')).length === 5;
+// --live is the deployed site: its own page, its own reader, and the models
+// from the release through the Worker, which nothing local can prove. It
+// reads the one photo and stops.
+const LIVE = process.argv.includes('--live') ? 'https://honkitup.themassfellers.com/' : null;
+const REAL = LIVE !== null || (!process.env.RECORDED && fs.existsSync(MODELS) && fs.readdirSync(MODELS).filter(n => n.endsWith('.onnx')).length === 5);
 const TYPES = { '.mjs': 'text/javascript', '.wasm': 'application/wasm', '.txt': 'text/plain; charset=utf-8',
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript',
   '.webmanifest': 'application/manifest+json', '.png': 'image/png' };
@@ -59,7 +63,8 @@ const BARS = `(() => {
 
 (async () => {
   console.log('A photo of the page (#98, #100): picked, named, read by homr, kept and opened in a real browser');
-  if (REAL) console.log('  the real reader, from omr-models/: three to five minutes');
+  if (LIVE) console.log(`  the deployed site, ${LIVE}: its reader and its models, several minutes`);
+  else if (REAL) console.log('  the real reader, from omr-models/: three to five minutes');
   else console.log(`  SKIPPED the real reader: ${process.env.RECORDED ? 'RECORDED=1 was asked for' : 'no omr-models/ on this machine (bash scripts/fetch-omr-models.sh)'}.\n  Everything round it runs on the answer the real reader gave for this photo.`);
   const server = http.createServer((req, res) => {
     let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
@@ -73,7 +78,7 @@ const BARS = `(() => {
     fs.createReadStream(file).pipe(res);
   });
   await new Promise(r => server.listen(0, '127.0.0.1', r));
-  const base = `http://127.0.0.1:${server.address().port}/index.html`;
+  const base = LIVE || `http://127.0.0.1:${server.address().port}/index.html`;
   const chrome = await launchChrome();
   // A phone names its photos like this, which is no name for a chart.
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'honk-photo-'));
@@ -108,7 +113,7 @@ const BARS = `(() => {
       window.__info = []; const i = console.info; console.info = (...a) => { window.__info.push(a.join(' ')); i.apply(console, a); }; true`);
     // The models come from this server, not the live site; and with none
     // here, the reader is stood in for by its own recorded answer.
-    await chrome.evaluate(`localStorage.setItem('mello-omr-models', '/omr-models/'); true`);
+    if (!LIVE) await chrome.evaluate(`localStorage.setItem('mello-omr-models', '/omr-models/'); true`);
     if (!REAL) {
       const recorded = JSON.parse(fs.readFileSync(path.join(FIX, 'reading-photo-band-room-march.json'), 'utf8')).pages[0];
       await chrome.evaluate(`window.__recorded = ${JSON.stringify({ ok: true, musicXml: recorded.musicXml, staves: recorded.staves, noteColumns: recorded.columns, crop: { x0: 0, y0: 0, x1: 1, y1: 1 } })};
@@ -193,6 +198,11 @@ const BARS = `(() => {
     }
     await fresh();
     check((await titles()).length === 2, 'two charts in the list', (await titles()).join(', '));
+    if (LIVE) {
+      const from = await chrome.evaluate(`performance.getEntriesByType('resource').map(r => r.name).filter(n => /omr-models|omr\\/worker/.test(n)).map(n => n.replace(/[0-9a-f]{64}/, 'sha')).join(' ')`);
+      console.log(`  fetched: ${from || 'nothing the page itself asked for (the reader fetches in its own worker)'}`);
+      throw Object.assign(new Error('live'), { done: true });
+    }
 
     // 2. Two pictures at once are two pages of one chart, in name order, and
     // a named file offers its own name.
@@ -238,7 +248,7 @@ const BARS = `(() => {
     await until(OPEN, 20000, 'a PDF still opens');
     check(await chrome.evaluate(`document.getElementById('chartTitle').textContent`) === 'repeats', 'under its file name', await chrome.evaluate(`document.getElementById('chartTitle').textContent`));
   } catch (e) {
-    check(false, 'the check ran to the end', e.message);
+    if (!e.done) check(false, 'the check ran to the end', e.message);
   } finally {
     await chrome.close();
     server.close();
