@@ -50,8 +50,9 @@ function check(ok, what, detail) {
 
 // Each bar as the notes in it, the way PhotoLevels compares two readings.
 
-// The line the page logs after measuring a photo's staves.
-const info0 = lines => lines.some(l => /\[OMR\] IMG_4821\.png: 3 of 3 staves measured in the picture in \d+ ms, the steepest drops \d+ rows$/.test(l));
+// The line the page logs after making a photo level: what it was and what
+// the levelled picture measures as now.
+const info0 = lines => lines.some(l => /\[OMR\] IMG_4821\.png: 3 of 3 staves made level in \d+ ms, the steepest dropped (7\d|8\d) rows and now drops -?[0-2]$/.test(l));
 const BARS = `(() => {
   const bars = {};
   for (const e of part.score.events) {
@@ -153,25 +154,27 @@ const BARS = `(() => {
           if (e.voice === 0) { if (last && last.system === e.place.system && e.place.x < last.x - 0.01) order = false; last = e.place; } }
         return { events: s.events.length, inside, order, lines: s.systems.length, bars: s.systems.map(y => y.bars.length).join(',') }; })()`);
       check(placed.inside === placed.events && placed.order && placed.lines === 3 && placed.bars === '5,7,4', 'every note is placed on its own line of the photo', JSON.stringify(placed));
-      // This photo was taken at an angle. homr-web boxes a staff's outline
-      // and the page measures how the staff lies in it; the answer is what
-      // the iOS engine's own grid says about the same photo, to a row or two
-      // of 2400. Without it a note is boxed a whole staff from itself.
+      // This photo was taken at an angle: its staves drop 60 to 81 rows of
+      // 2400 across the page. The page measures how each staff lies inside
+      // the outline homr-web boxes, and keeps the picture made LEVEL (#106).
+      // Where each staff ends up is where the iOS engine's own grid puts its
+      // middle, to a row or two; and the page measures the levelled picture
+      // again and says in the log what is left.
       const lies = await chrome.evaluate(`listCharts().then(all => all[all.length - 1].reading.pages[0].staves)`);
       const truth = JSON.parse(fs.readFileSync(path.join(FIX, 'reading-phone-band-room-march.json'), 'utf8')).pages[0].staves;
-      const off = lies.map((l, i) => typeof l.tilt !== 'number' ? 1 : Math.max(Math.abs(l.tilt - truth[i].tilt), Math.abs(l.cy - truth[i].cy), Math.abs(l.h - truth[i].h)));
-      check(lies.length === 3 && off.every(d => d < 0.0015), 'every staff is measured as it lies in the photo',
-        `tilt, cy, h: ${lies.map(l => [l.tilt, l.cy, l.h].map(v => typeof v === 'number' ? v.toFixed(4) : v).join(' ')).join(' | ')}; want ${truth.map(l => [l.tilt, l.cy, l.h].map(v => v.toFixed(4)).join(' ')).join(' | ')}`);
+      const off = lies.map((l, i) => Math.max(Math.abs(l.cy - truth[i].cy), Math.abs(l.h - truth[i].h)));
+      check(lies.length === 3 && lies.every(l => l.tilt === undefined) && off.every(d => d < 0.0015), 'every staff is kept level, where it was at its middle',
+        `cy, h, tilt: ${lies.map(l => [l.cy, l.h, l.tilt].map(v => typeof v === 'number' ? v.toFixed(4) : v).join(' ')).join(' | ')}; want ${truth.map(l => [l.cy, l.h].map(v => v.toFixed(4)).join(' ')).join(' | ')}`);
       // And each note is on its staff where the staff is under it: within
       // its five lines and three ledger lines either way, which a level
       // box missed by more than that at both ends of every line.
       const onStaff = await chrome.evaluate(`listCharts().then(all => { const page = all[all.length - 1].reading.pages[0], s = part.score; let on = 0;
         for (const e of s.events) { const box = page.staves.slice().sort((a, b) => a.cy - b.cy)[e.place.system];
-          const middle = (1 - (box.cy + box.tilt * (e.place.x / page.width - box.cx) / box.w)) * page.height;
+          const middle = (1 - (box.cy + (box.tilt || 0) * (e.place.x / page.width - box.cx) / box.w)) * page.height;
           if (Math.abs(e.place.y - middle) <= (4 + 6) * box.h * page.height / 8) on++; }
         return { on, events: s.events.length }; })`);
       check(onStaff.on === onStaff.events && onStaff.events === 56, 'and every note is boxed on its staff, not beside it', JSON.stringify(onStaff));
-      check(info0(await chrome.evaluate(`window.__info`)), 'and the log says how the staves lie');
+      check(info0(await chrome.evaluate(`window.__info`)), 'and the log says the picture was made level, measured again');
       const kept = await chrome.evaluate(`listCharts().then(all => { const c = all[all.length - 1]; const head = new TextDecoder('latin1').decode(c.bytes.subarray(0, 8)); const text = new TextDecoder('latin1').decode(c.bytes.subarray(0, 2000)); return { size: c.bytes.length, head, jpeg: /DCTDecode/.test(text), engine: c.reading ? c.reading.engine : null, pages: c.reading ? c.reading.pages.length : 0 }; })`);
       check(kept.head.startsWith('%PDF-1.4') && kept.jpeg, 'kept as a PDF of the photo as a JPEG', JSON.stringify(kept));
       check(/^homr-web /.test(kept.engine || '') && kept.pages === 1, 'with what the reader said beside it', JSON.stringify(kept));

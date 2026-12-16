@@ -11000,6 +11000,19 @@ function omrStop() {
 // than OMR_LONGEST_SIDE: the one picture both read and kept, so where the
 // reader says a note is, is where it is on the page the student sees.
 async function pictureJpeg(file) {
+  const drawn = await pictureCanvas(file);
+  try {
+    const blob = await new Promise(resolve => drawn.canvas.toBlob(resolve, 'image/jpeg', 0.9));
+    if (!blob) throw new Error('the browser would not make a JPEG of it');
+    return { blob, bytes: new Uint8Array(await blob.arrayBuffer()), width: drawn.width, height: drawn.height };
+  } finally { drawn.done(); }
+}
+
+// The picture on a canvas at the size it is read and kept at. It is drawn
+// from the file each time it is wanted (to read, and again to straighten)
+// and let go in between: a phone does not have the memory to hold a
+// picture's pixels while the reader works.
+async function pictureCanvas(file) {
   let source, width, height, release = () => {};
   if (typeof createImageBitmap === 'function') {
     source = await createImageBitmap(file, { imageOrientation: 'from-image' });
@@ -11022,25 +11035,115 @@ async function pictureJpeg(file) {
     const w = Math.max(1, Math.round(width * scale)), h = Math.max(1, Math.round(height * scale));
     const canvas = document.createElement('canvas');
     canvas.width = w; canvas.height = h;
-    const c = canvas.getContext('2d');
-    if (!c) throw new Error('no canvas for a picture this size');
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('no canvas for a picture this size');
     // Transparent parts read as paper.
-    c.fillStyle = '#fff';
-    c.fillRect(0, 0, w, h);
-    c.drawImage(source, 0, 0, w, h);
-    // The same pixels as greys, for measuring how each staff lies.
-    let gray = null;
-    try {
-      const rgba = c.getImageData(0, 0, w, h).data;
-      gray = new Uint8Array(w * h);
-      for (let i = 0, j = 0; i < gray.length; i++, j += 4) gray[i] = (rgba[j] * 299 + rgba[j + 1] * 587 + rgba[j + 2] * 114) / 1000;
-    } catch (e) { console.error(`[OMR] the picture's pixels could not be read, so its staves are taken as level: ${e.message}`); }
-    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.9));
+    context.fillStyle = '#fff';
+    context.fillRect(0, 0, w, h);
+    context.drawImage(source, 0, 0, w, h);
     // A phone keeps a canvas's memory until it is made small again.
-    canvas.width = canvas.height = 0;
-    if (!blob) throw new Error('the browser would not make a JPEG of it');
-    return { blob, bytes: new Uint8Array(await blob.arrayBuffer()), width: w, height: h, gray };
+    return { canvas, context, width: w, height: h, done: () => { canvas.width = canvas.height = 0; } };
   } finally { release(); }
+}
+
+// ---- a photo made level (#106) ----------------------------------------------
+// A photo is seldom level, and a part whose staves slope across the card is
+// hard to read and looks broken. Once each staff's lie is known, the picture
+// is moved up or down, column by column, until every staff's middle line is
+// level: by exactly its own slope at the staff, and by a blend of its
+// neighbours' in between, so nothing tears and a title between two staves
+// goes with them. Only up and down: a note's x is what the reader said it
+// was. A straight line per staff is what is measured, so a page that curls
+// stays curled, and stems keep the lean the camera gave them.
+
+// At column x, each row of staves as { c: where its middle line ends up,
+// d: how far down the picture it is found there }. Staves side by side at
+// one height are one row, and a column takes the one it is in or nearest.
+function levelPlan(lies, width, height) {
+  const staves = lies.map(l => ({ c: l.cy * height, slope: l.tilt * height / (l.w * width), xc: l.cx * width,
+    x0: (l.cx - l.w / 2) * width, x1: (l.cx + l.w / 2) * width, h: l.h * height })).sort((a, b) => a.c - b.c);
+  const rows = [];
+  for (const staff of staves) {
+    const last = rows[rows.length - 1];
+    if (last && staff.c - last[0].c < 1.5 * Math.max(staff.h, last[0].h)) last.push(staff); else rows.push([staff]);
+  }
+  return x => rows.map(row => {
+    let best = row[0], gap = Infinity;
+    for (const staff of row) { const g = x < staff.x0 ? staff.x0 - x : x > staff.x1 ? x - staff.x1 : 0; if (g < gap) { gap = g; best = staff; } }
+    return { c: best.c, d: best.slope * (x - best.xc) };
+  });
+}
+// How far down the old picture the levelled picture's row y is found.
+function levelShift(anchors, y) {
+  if (!anchors.length) return 0;
+  if (y <= anchors[0].c) return anchors[0].d;
+  const last = anchors[anchors.length - 1];
+  if (y >= last.c) return last.d;
+  let i = 0;
+  while (anchors[i + 1].c < y) i++;
+  const a = anchors[i], b = anchors[i + 1];
+  return a.d + (b.d - a.d) * (y - a.c) / (b.c - a.c);
+}
+// The picture's RGBA made level. What falls off the top or bottom is paper.
+function levelPixels(rgba, width, height, lies) {
+  const out = new Uint8ClampedArray(rgba.length).fill(255);
+  const plan = levelPlan(lies, width, height);
+  for (let x = 0; x < width; x++) {
+    const anchors = plan(x);
+    for (let y = 0; y < height; y++) {
+      const from = y + levelShift(anchors, y);
+      const y0 = Math.floor(from), t = from - y0;
+      if (y0 < 0 || y0 > height - 1 || (y0 === height - 1 && t > 0)) continue;
+      const p = (y0 * width + x) * 4, q = t > 0 ? p + width * 4 : p, o = (y * width + x) * 4;
+      out[o] = rgba[p] + (rgba[q] - rgba[p]) * t;
+      out[o + 1] = rgba[p + 1] + (rgba[q + 1] - rgba[p + 1]) * t;
+      out[o + 2] = rgba[p + 2] + (rgba[q + 2] - rgba[p + 2]) * t;
+    }
+  }
+  return out;
+}
+function pictureGreys(rgba, count) {
+  const gray = new Uint8Array(count);
+  for (let i = 0, j = 0; i < count; i++, j += 4) gray[i] = (rgba[j] * 299 + rgba[j + 1] * 587 + rgba[j + 2] * 114) / 1000;
+  return gray;
+}
+// The picture file made level, as the JPEG that is kept, with each staff's
+// box as it now lies: level, its own five lines tall. Measured again
+// afterwards, so the log says what was done and not what was meant. Null
+// where no staff could be measured, and the picture is then kept as it was.
+async function levelPicture(file, staves) {
+  const drawn = await pictureCanvas(file);
+  try {
+    const { width, height } = drawn;
+    const image = drawn.context.getImageData(0, 0, width, height);
+    const before = pictureGreys(image.data, width * height);
+    const lies = staves.map(box => staffLie(before, width, height, box));
+    const found = lies.filter(l => l !== null);
+    if (!found.length) return null;
+    const levelled = levelPixels(image.data, width, height, found);
+    image.data.set(levelled);
+    drawn.context.putImageData(image, 0, 0);
+    const blob = await new Promise(resolve => drawn.canvas.toBlob(resolve, 'image/jpeg', 0.9));
+    if (!blob) throw new Error('the browser would not make a JPEG of it');
+    // Where each staff is now. One that was not measured went along with
+    // its neighbours, by about what the picture moved at its middle.
+    const plan = levelPlan(found, width, height);
+    const boxes = staves.map((box, i) => lies[i]
+      ? { cx: lies[i].cx, cy: lies[i].cy, w: lies[i].w, h: lies[i].h }
+      : { cx: box.cx, cy: box.cy - levelShift(plan(box.cx * width), box.cy * height) / height, w: box.w, h: box.h });
+    const after = pictureGreys(levelled, width * height);
+    let steepest = 0, left = 0;
+    lies.forEach((lie, i) => {
+      if (!lie) return;
+      if (Math.abs(lie.tilt) > Math.abs(steepest)) steepest = lie.tilt;
+      const again = staffLie(after, width, height, boxes[i]);
+      // A staff that cannot be found again is not called level.
+      const now = again ? again.tilt : lie.tilt;
+      if (Math.abs(now) > Math.abs(left)) left = now;
+    });
+    return { bytes: new Uint8Array(await blob.arrayBuffer()), staves: boxes, found: found.length,
+      dropped: Math.round(steepest * height), drops: Math.round(left * height) };
+  } finally { drawn.done(); }
 }
 
 // How a staff lies in the picture, measured inside the box homr-web drew
@@ -11154,22 +11257,24 @@ async function addPictures(files, name) {
       const height = OMR_PAGE_POINTS * picture.height / picture.width;
       const reading = omrPageReading(result, OMR_PAGE_POINTS, height);
       console.info(`[OMR] ${file.name}: ${picture.width} x ${picture.height}, ${reading.staves.length} staves, ${reading.columns.length} notes, read in ${((Date.now() - began) / 1000).toFixed(1)} s on ${omr.backend}`);
-      // Each staff as it lies in the photo, so a note is boxed where it is.
-      if (picture.gray) {
-        const measuring = Date.now();
-        let found = 0, steepest = 0;
-        reading.staves = reading.staves.map(box => {
-          const lie = staffLie(picture.gray, picture.width, picture.height, box);
-          if (!lie) return box;
-          found += 1;
-          if (Math.abs(lie.tilt) > Math.abs(steepest)) steepest = lie.tilt;
-          return lie;
-        });
-        console.info(`[OMR] ${file.name}: ${found} of ${reading.staves.length} staves measured in the picture in ${Date.now() - measuring} ms, the steepest drops ${Math.round(steepest * picture.height)} rows` + (found < reading.staves.length ? '; the rest are taken as level' : ''));
-        picture.gray = null;
+      // The picture made level, and each staff's box as it now lies (#106).
+      // If that cannot be done the photo is kept as it was taken.
+      let kept = picture.bytes;
+      const levelling = Date.now();
+      try {
+        const level = await levelPicture(file, reading.staves);
+        if (level) {
+          kept = level.bytes;
+          reading.staves = level.staves;
+          console.info(`[OMR] ${file.name}: ${level.found} of ${reading.staves.length} staves made level in ${Date.now() - levelling} ms, the steepest dropped ${level.dropped} rows and now drops ${level.drops}` + (level.found < reading.staves.length ? '; the rest went with them' : ''));
+        } else {
+          console.error(`[OMR] ${file.name}: no staff could be measured in the picture, so it is kept as it was taken`);
+        }
+      } catch (e) {
+        console.error(`[OMR] ${file.name} could not be made level, so it is kept as it was taken: ${e.message}`);
       }
       readings.push(reading);
-      pages.push({ jpeg: picture.bytes, image: { width: picture.width, height: picture.height }, points: OMR_PAGE_POINTS });
+      pages.push({ jpeg: kept, image: { width: picture.width, height: picture.height }, points: OMR_PAGE_POINTS });
     }
     if (!pages.length) throw new Error(`none of ${files.length} picture(s) was read`);
     const reading = { engine: OMR_ENGINE, pages: readings };
