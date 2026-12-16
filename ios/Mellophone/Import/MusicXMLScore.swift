@@ -17,6 +17,13 @@ struct PageReading: Codable, Equatable {
         var cy: Double
         var w: Double
         var h: Double
+        /// How much further down the page the staff is at its right end than
+        /// at its left, as a fraction of the page's height; negative where it
+        /// climbs. A photo is seldom level, and a box cannot say so. With a
+        /// tilt, `cy` is the staff's height at `cx` and `h` is the staff's
+        /// own height, top line to bottom line. Absent from an engine that
+        /// does not say, and the staff is then taken as level.
+        var tilt: Double?
     }
 
     var musicXml: String
@@ -240,8 +247,11 @@ enum MusicXMLScore {
                 // Half way to the next line, and never more than five spaces:
                 // ledger lines and what is printed under the staff, not the
                 // title over the first line.
-                let inkTop = min(top + inkReach * halfSpace, (top + above) / 2)
-                let inkBottom = max(bottom - inkReach * halfSpace, (bottom + below) / 2)
+                // A tilted staff's ends are that much over and under its
+                // middle, and the strip has to hold all of it.
+                let lean = abs(box.tilt ?? 0) / 2 * page.height
+                let inkTop = min(top + lean + inkReach * halfSpace, (top + above) / 2)
+                let inkBottom = max(bottom - lean - inkReach * halfSpace, (bottom + below) / 2)
                 systems.append(SystemPlace(page: pageIndex, lineYs: (0..<5).map { bottom + Double($0) * 2 * halfSpace },
                                            xRange: left...max(left, right), halfSpace: halfSpace,
                                            inkTop: inkTop, inkBottom: inkBottom,
@@ -267,7 +277,13 @@ enum MusicXMLScore {
                         let i0 = before ?? -1, i1 = after ?? mine.count
                         x = x0 + (x1 - x0) * Double(k - i0) / Double(i1 - i0)
                     }
-                    let y = entry.step.map { place.bottomLineY + Double($0 - bottomStep) * place.halfSpace } ?? place.lineYs[2]
+                    // How far the staff has dropped by this x on a tilted
+                    // page. Without it the box around the playing note sat
+                    // most of a staff off the note at both ends of a line.
+                    let box = lines[lineIndex]
+                    let drop = box.w > 0 ? (box.tilt ?? 0) * (x / page.width - box.cx) / box.w * page.height : 0
+                    let level = entry.step.map { place.bottomLineY + Double($0 - bottomStep) * place.halfSpace } ?? place.lineYs[2]
+                    let y = level - drop
                     events[entry.event].place = NotePlace(system: firstSystem + lineIndex, x: x, y: y)
                 }
             }

@@ -3730,7 +3730,10 @@ function mxlBarSpans(bars, left, right, width) {
   return bars.map((b, i) => ({ measure: b.measure, x0: edges[i], x1: edges[i + 1] }));
 }
 
-// reading: { engine, pages: [{ musicXml, staves: [{cx, cy, w, h}], columns, width, height }] }
+// reading: { engine, pages: [{ musicXml, staves: [{cx, cy, w, h, tilt?}], columns, width, height }] }
+// tilt is how much further down the page a staff is at its right end than at
+// its left, as a share of the page's height: the iOS engine says, homr-web
+// does not, and a staff with none is taken as level.
 function musicXmlScore(reading) {
   const events = [], systems = [], meters = new Map(), units = new Map(), repeats = makeRepeats();
   let first = null, voiceCount = 0, measure = 0, onset = 0.0;
@@ -3907,8 +3910,11 @@ function musicXmlScore(reading) {
       const above = index > 0 ? (1 - (lines[index - 1].cy + lines[index - 1].h / 2)) * page.height : page.height;
       const below = index + 1 < lines.length ? (1 - (lines[index + 1].cy - lines[index + 1].h / 2)) * page.height : 0;
       // Half way to the next line, and never more than five spaces.
-      const inkTop = Math.min(top + MXL.inkReach * halfSpace, (top + above) / 2);
-      const inkBottom = Math.max(bottom - MXL.inkReach * halfSpace, (bottom + below) / 2);
+      // A tilted staff's ends are that much over and under its middle, and
+      // the strip has to hold all of it.
+      const lean = Math.abs(box.tilt || 0) / 2 * page.height;
+      const inkTop = Math.min(top + lean + MXL.inkReach * halfSpace, (top + above) / 2);
+      const inkBottom = Math.max(bottom - lean - MXL.inkReach * halfSpace, (bottom + below) / 2);
       systems.push({ page: pageIndex, lineYs: [0, 1, 2, 3, 4].map(i => bottom + i * 2 * halfSpace), x0: left, x1: Math.max(left, right),
         halfSpace, inkTop, inkBottom, bars: mxlBarSpans(onLine[index], left, right, page.width) });
     });
@@ -3930,7 +3936,11 @@ function musicXmlScore(reading) {
           const i0 = before !== undefined ? before : -1, i1 = after !== undefined ? after : mine.length;
           x = x0 + (x1 - x0) * (k - i0) / (i1 - i0);
         }
-        const y = entry.step !== null ? place.lineYs[0] + (entry.step - bottomStep) * place.halfSpace : place.lineYs[2];
+        // How far the staff has dropped by this x on a tilted page.
+        const box = lines[lineIndex];
+        const drop = box.w > 0 ? (box.tilt || 0) * (x / page.width - box.cx) / box.w * page.height : 0;
+        const level = entry.step !== null ? place.lineYs[0] + (entry.step - bottomStep) * place.halfSpace : place.lineYs[2];
+        const y = level - drop;
         events[entry.event].place = { system: firstSystem + lineIndex, x, y };
       });
     });
@@ -11018,12 +11028,80 @@ async function pictureJpeg(file) {
     c.fillStyle = '#fff';
     c.fillRect(0, 0, w, h);
     c.drawImage(source, 0, 0, w, h);
+    // The same pixels as greys, for measuring how each staff lies.
+    let gray = null;
+    try {
+      const rgba = c.getImageData(0, 0, w, h).data;
+      gray = new Uint8Array(w * h);
+      for (let i = 0, j = 0; i < gray.length; i++, j += 4) gray[i] = (rgba[j] * 299 + rgba[j + 1] * 587 + rgba[j + 2] * 114) / 1000;
+    } catch (e) { console.error(`[OMR] the picture's pixels could not be read, so its staves are taken as level: ${e.message}`); }
     const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.9));
     // A phone keeps a canvas's memory until it is made small again.
     canvas.width = canvas.height = 0;
     if (!blob) throw new Error('the browser would not make a JPEG of it');
-    return { blob, bytes: new Uint8Array(await blob.arrayBuffer()), width: w, height: h };
+    return { blob, bytes: new Uint8Array(await blob.arrayBuffer()), width: w, height: h, gray };
   } finally { release(); }
+}
+
+// How a staff lies in the picture, measured inside the box homr-web drew
+// round it (#100). The box is the staff's outline: on a photo taken at an
+// angle it is as tall as the staff PLUS how far the staff drops across the
+// page, and it says nothing of which way. Read as a level staff, the test
+// photo's notes were boxed a whole staff away from themselves. So the
+// staff is looked for in the pixels: the drop that makes the rows of ink
+// sharpest is the staff's, and at that drop its five lines are five peaks
+// evenly spaced. Measured on the test photo turned to six angles, slopes
+// both ways and level: within two rows of 2400 of where the iOS engine's
+// own grid puts each staff. gray is one byte a pixel, paper light.
+// Returns the box as a reading keeps it (cy at cx, h the staff's own five
+// lines, tilt the drop across w as a share of the page's height), or null
+// where five lines are not found, and the box is then kept as it came.
+function staffLie(gray, width, height, box) {
+  const x0 = Math.max(0, Math.round((box.cx - box.w / 2) * width)), x1 = Math.min(width - 1, Math.round((box.cx + box.w / 2) * width));
+  const tall = box.h * height;
+  const y0 = Math.max(0, Math.floor((box.cy - box.h / 2) * height - 0.15 * tall)), y1 = Math.min(height - 1, Math.ceil((box.cy + box.h / 2) * height + 0.15 * tall));
+  const wide = x1 - x0, rows = y1 - y0 + 1;
+  if (wide < 40 || rows < 12) return null;
+  // Ink is what is well under the paper of its own column: a photo is lit
+  // unevenly, and one level for the whole page loses the dim side.
+  const xs = [], ys = [];
+  const step = Math.max(1, Math.floor(wide / 600));
+  for (let x = x0; x <= x1; x += step) {
+    let sum = 0;
+    for (let y = y0; y <= y1; y++) sum += gray[y * width + x];
+    const cut = 0.8 * sum / rows;
+    for (let y = y0; y <= y1; y++) if (gray[y * width + x] < cut) { xs.push((x - x0) / wide - 0.5); ys.push(y - y0); }
+  }
+  if (xs.length < 50) return null;
+  // The drop that makes the rows sharpest: with the staff level, its five
+  // lines are five rows full of ink and the rest nearly empty.
+  const reach = Math.ceil(tall);
+  const profile = drop => { const p = new Float64Array(rows + 2 * reach + 2); for (let i = 0; i < xs.length; i++) p[Math.round(ys[i] - drop * xs[i]) + reach]++; return p; };
+  const sharpness = drop => { const p = profile(drop); let score = 0; for (let r = 0; r < p.length; r++) score += p[r] * p[r]; return score; };
+  let best = 0, bestScore = -1;
+  // Every other row first, then the rows either side of the best.
+  for (let drop = -reach; drop <= reach; drop += 2) { const score = sharpness(drop); if (score > bestScore) { bestScore = score; best = drop; } }
+  for (const drop of [best - 1, best + 1]) { const score = sharpness(drop); if (score > bestScore) { bestScore = score; best = drop; } }
+  // Five lines evenly spaced: the comb that holds the most ink.
+  const p = profile(best), thick = new Float64Array(p.length);
+  for (let r = 1; r < p.length - 1; r++) thick[r] = p[r - 1] + p[r] + p[r + 1];
+  const guess = Math.max(2, (tall - Math.abs(best)) / 4);
+  let comb = null;
+  for (let gap = Math.max(2, 0.5 * guess); gap <= 1.6 * guess + 1; gap += 0.25) {
+    for (let top = 1; top + 4 * gap < p.length - 1; top++) {
+      let sum = 0, least = Infinity;
+      for (let i = 0; i < 5; i++) { const v = thick[Math.round(top + i * gap)]; sum += v; if (v < least) least = v; }
+      if (!comb || sum > comb.sum) comb = { sum, least, gap, top };
+    }
+  }
+  // Every one of the five has to be a line: a comb standing on a beam and
+  // four spaces is not a staff.
+  const columns = Math.floor(wide / step) + 1;
+  if (!comb || comb.least < 0.35 * columns) return null;
+  // Settle each line on its own peak, then the middle one and the spacing.
+  const peaks = [0, 1, 2, 3, 4].map(i => { const r = Math.round(comb.top + i * comb.gap); let a = 0, b = 0; for (let k = r - 2; k <= r + 2; k++) if (k >= 0 && k < p.length) { a += p[k] * k; b += p[k]; } return b > 0 ? a / b : r; });
+  const gap = (peaks[4] - peaks[0]) / 4, middle = (peaks[0] + peaks[4]) / 2 - reach + y0;
+  return { cx: box.cx, cy: middle / height, w: box.w, h: 4 * gap / height, tilt: best / height };
 }
 
 // homr-web says where things are inside the part of the picture it kept
@@ -11076,6 +11154,20 @@ async function addPictures(files, name) {
       const height = OMR_PAGE_POINTS * picture.height / picture.width;
       const reading = omrPageReading(result, OMR_PAGE_POINTS, height);
       console.info(`[OMR] ${file.name}: ${picture.width} x ${picture.height}, ${reading.staves.length} staves, ${reading.columns.length} notes, read in ${((Date.now() - began) / 1000).toFixed(1)} s on ${omr.backend}`);
+      // Each staff as it lies in the photo, so a note is boxed where it is.
+      if (picture.gray) {
+        const measuring = Date.now();
+        let found = 0, steepest = 0;
+        reading.staves = reading.staves.map(box => {
+          const lie = staffLie(picture.gray, picture.width, picture.height, box);
+          if (!lie) return box;
+          found += 1;
+          if (Math.abs(lie.tilt) > Math.abs(steepest)) steepest = lie.tilt;
+          return lie;
+        });
+        console.info(`[OMR] ${file.name}: ${found} of ${reading.staves.length} staves measured in the picture in ${Date.now() - measuring} ms, the steepest drops ${Math.round(steepest * picture.height)} rows` + (found < reading.staves.length ? '; the rest are taken as level' : ''));
+        picture.gray = null;
+      }
       readings.push(reading);
       pages.push({ jpeg: picture.bytes, image: { width: picture.width, height: picture.height }, points: OMR_PAGE_POINTS });
     }
