@@ -29,7 +29,37 @@ enum ScoreImporter {
 
     static func read(url: URL) -> Score? { try? readOrThrow(url: url) }
 
+    /// Where a chart's reading is kept (#100): beside the PDF, under its name.
+    static func readingURL(for chart: URL) -> URL {
+        chart.deletingPathExtension().appendingPathExtension("reading.json")
+    }
+
+    /// What an engine said about a chart that is a photo, or nil for a chart
+    /// this app reads itself. A file that will not decode is treated as not
+    /// there, and the chart is then read as the picture it is.
+    static func reading(for chart: URL) -> ChartReading? {
+        guard let data = try? Data(contentsOf: readingURL(for: chart)) else { return nil }
+        do {
+            return try JSONDecoder().decode(ChartReading.self, from: data)
+        } catch {
+            Log.score.error("[OMR] the reading beside \(chart.lastPathComponent, privacy: .public) would not decode: \(error.localizedDescription, privacy: .public)")
+            return nil
+        }
+    }
+
     static func readOrThrow(url: URL) throws -> Score {
+        // A photo an engine read (#100): what it said is beside the chart, and
+        // that is the chart. This app's own reader is not asked.
+        if let reading = reading(for: url) {
+            let score = MusicXMLScore.build(reading)
+            guard !score.events.isEmpty else {
+                Log.score.error("[OMR] the reading beside \(url.lastPathComponent, privacy: .public) holds no music")
+                throw ImportError.noStaffFound
+            }
+            Log.score.info("[OMR] \(url.lastPathComponent, privacy: .public) from its reading (\(reading.engine, privacy: .public)): \(reading.pages.count, privacy: .public) pages, \(score.events.count, privacy: .public) events")
+            return score
+        }
+
         // OneDrive registers a File Provider extension, and a file in it is
         // often not materialised locally, so a plain open fails with "no such
         // file". Security-scoped access plus a COORDINATED read is what makes
