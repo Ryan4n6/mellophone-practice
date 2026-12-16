@@ -313,8 +313,9 @@ are taken and a sixth becomes a "More" list.
   `MusicXMLScore.swift` is the one converter on both products. homr gives
   only the BOTTOM number of a time signature; the top is worked out from the
   bars. A staff's box carries its `tilt`, because a photo is seldom level
-  and the note's box has to follow the staff down the page; the website's
-  engine gives none yet. The models run on the **CPU** (`PhotoReader.processor`): measured
+  and the note's box has to follow the staff down the page: the engine's
+  grid says it here, and the website measures it in the pixels
+  (`staffLie`). The models run on the **CPU** (`PhotoReader.processor`): measured
   on an iPhone 16 Pro on 2026-12-14 it read the test photo right in 7
   seconds, against 23 through CoreML, and in the Intel simulator CoreML
   reads it wrong. Not measured: an older phone, an iPad, a student's photo.

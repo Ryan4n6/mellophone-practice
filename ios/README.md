@@ -1838,9 +1838,10 @@ lines at the middle of its width (`h` is top line to bottom line), and
 line fitted through the engine's grid. `MusicXMLScore` slides each note down
 the staff by its x and lets the line's strip reach both ends. Before that a
 level box put the playing note's box most of a staff off the note at both
-ends of every line. The website's engine gives a box around the whole
-sloping staff and no tilt, so on a tilted photo its boxes are still wrong:
-that is the website's to fix before #103 merges. Check a change by drawing
+ends of every line. The website's engine gives only a box around the whole
+sloping staff, so the page measures the tilt itself in the picture's pixels
+(`staffLie` in `index.html`) and lands within two rows of 2400 of this
+engine's answer on the same photo. Check a change by drawing
 the places from `scripts/score-golden/reading-phone-band-room-march.txt`
 over the photo and LOOKING. What that picture also shows: a note's height
 is right, and its x is only as good as the engine's attention, up to a
