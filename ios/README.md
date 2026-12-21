@@ -279,6 +279,15 @@ Build 10 (still 2.3, #70) replaced it in the queue three hours later, with
 text that follows the phone's size (#66), Spanish and French (#67) and the
 jumps a page prints but the app skips said on screen (#64). Build 9 had not
 been opened by a reviewer.
+Builds 11 and 12 (version 2.4) went to the Preview group on 2026-12-14 and
+2026-12-16: a photo of the page read on the phone (#100), then the photo
+made level (#106), with the tuba, the bass clef euphonium and bass clef
+charts (#72, #73) that had been waiting since 2.3. Build 12 went to App
+Review on 2026-12-21 (submission `f65e3a78`), release on approval. The
+description, keywords, promotional text and What's New changed in all five
+locales, because the listing said a photo is not read and named four horns;
+the review notes gained "NEW IN 2.4: A PHOTO OF THE PAGE". The screenshots
+were not retaken and none shows a photo or a tuba (#101).
 
 **Replacing a build that is waiting for review.** `PATCH
 /v1/reviewSubmissions/{id}` with `{"canceled": true}` works on a submission in
@@ -1900,15 +1909,11 @@ now sets every embedded framework's plist to what its binary says before
 the export, and fails if altool prints UPLOAD FAILED, which it does with
 exit status 0.
 
-**The licence.** The engine is AGPL, without the "app permission" homr itself
-gives. Version 2.4 build 11 went to the internal TestFlight group with that
-question open, on Ryan's word (2026-12-14: "we can worry about that later").
-It has to be settled before this goes to the App Store: either the port's
-author adds homr's app permission to his package, or this app is released
-under the AGPL. The source of everything in the build is in this repository
-either way. The charts card says "Uses homr
-(https://github.com/liebharc/homr), licensed under AGPL-3.0", the words
-homr's permission asks for.
+**The licence.** homr and the Swift port are AGPL. The charts card says "Uses
+homr (https://github.com/liebharc/homr), licensed under AGPL-3.0", the words
+homr asks an app to carry, and the source of everything in the build is in
+this public repository. Ryan settled the question on 2026-12-21: the app
+ships as it is. Version 2.4 build 12 went to App Review that day.
 
 **Measured** (2026-12-14):
 
