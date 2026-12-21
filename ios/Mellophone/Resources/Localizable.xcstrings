@@ -3219,6 +3219,22 @@
         }
       }
     },
+    "Photos are read on this device by homr, an open source music reader (AGPL-3.0).": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las fotos se leen en este dispositivo con homr, un lector de música de código abierto (AGPL-3.0)."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les photos sont lues sur cet appareil par homr, un lecteur de musique open source (AGPL-3.0)."
+          }
+        }
+      }
+    },
     "Play": {
       "localizations": {
         "es": {

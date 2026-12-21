@@ -149,6 +149,47 @@ NET=$(nm -u "$BINARY" 2>/dev/null | grep -icE "URLSession|CFNetwork|NSURLConnect
 [[ "$NET" -eq 0 ]] || fail "the binary references $NET networking symbols; this app is supposed to make no network calls"
 echo "      no networking symbols"
 
+# The photo reader (#100) brings ONNX Runtime as a framework of its own, which
+# the check above does not look inside. Same promise, same proof.
+for framework in "$ARCHIVE/Products/Applications/Mellophone.app/Frameworks"/*.framework; do
+  [[ -d "$framework" ]] || continue
+  name="$(basename "$framework" .framework)"
+  FNET=$(nm -u "$framework/$name" 2>/dev/null | grep -icE "URLSession|CFNetwork|NSURLConnection" || true)
+  [[ "$FNET" -eq 0 ]] || fail "$name.framework references $FNET networking symbols"
+  echo "      $name.framework: no networking symbols"
+done
+
+# The photo reader's three models ride in the bundle, because the app
+# downloads nothing. A build made on a clone that never fetched them still
+# builds, and reads a photo with the old reader: never upload that one.
+MODELS=$(find "$ARCHIVE/Products/Applications/Mellophone.app/models" -name "*.onnx" 2>/dev/null | wc -l | tr -d ' ')
+[[ "$MODELS" -eq 3 ]] || fail "the photo reader's models are not in the archive ($MODELS of 3): bash scripts/fetch-photo-models.sh"
+echo "      photo reader models: 3 ($(du -sh "$ARCHIVE/Products/Applications/Mellophone.app/models" | cut -f1))"
+
+# An embedded framework has to declare the minimum iOS its binary was built
+# for. ONNX Runtime's Info.plist says 15.1 and the binary Xcode links for this
+# app says 17.0, and Apple refuses the upload over it: "Invalid Bundle. The
+# bundle Mellophone.app/Frameworks/onnxruntime.framework does not support the
+# minimum OS Version specified in the Info.plist" (90208), which is what the
+# first upload of build 11 got on 2026-12-14. Nothing local reports it. The
+# plist is brought up to the binary here; the export signs everything again.
+APP_MIN=$(plutil -extract MinimumOSVersion raw "$ARCHIVE/Products/Applications/Mellophone.app/Info.plist")
+for FRAMEWORK in "$ARCHIVE/Products/Applications/Mellophone.app/Frameworks"/*.framework; do
+  [[ -d "$FRAMEWORK" ]] || continue
+  NAME=$(basename "$FRAMEWORK" .framework)
+  SAYS=$(plutil -extract MinimumOSVersion raw "$FRAMEWORK/Info.plist" 2>/dev/null || echo none)
+  BUILT=$(xcrun vtool -show-build "$FRAMEWORK/$NAME" 2>/dev/null | awk '/minos/ {print $2; exit}')
+  [[ -n "$BUILT" ]] || fail "$NAME.framework: cannot read the minimum iOS its binary was built for"
+  # Never under the app's own minimum either.
+  WANT=$(printf '%s\n%s\n' "$BUILT" "$APP_MIN" | sort -V | tail -1)
+  if [[ "$SAYS" != "$WANT" ]]; then
+    plutil -replace MinimumOSVersion -string "$WANT" "$FRAMEWORK/Info.plist"
+    echo "      $NAME.framework: minimum iOS $SAYS in its Info.plist, $BUILT in its binary: set to $WANT"
+  else
+    echo "      $NAME.framework: minimum iOS $WANT, plist and binary agree"
+  fi
+done
+
 echo "[5/7] exporting"
 xcodebuild -exportArchive \
   -archivePath "$ARCHIVE" \
@@ -173,11 +214,17 @@ if [[ "$DRY_RUN" -eq 1 ]]; then
 fi
 
 echo "[6/7] uploading"
+# altool has been seen to print UPLOAD FAILED and still exit 0, so its words
+# are read as well as its status.
+UPLOAD_LOG=$(mktemp)
 xcrun altool --upload-app \
   --type ios \
   --file "$IPA" \
   --apiKey "$ASC_KEY_ID" \
-  --apiIssuer "$ASC_ISSUER"
+  --apiIssuer "$ASC_ISSUER" 2>&1 | tee "$UPLOAD_LOG" || fail "the upload failed, see above"
+if grep -q "UPLOAD FAILED" "$UPLOAD_LOG"; then
+  fail "Apple refused the upload, see above"
+fi
 
 echo "[7/7] confirming the audience Apple actually recorded"
 echo "      waiting for the build to appear, this can take several minutes"

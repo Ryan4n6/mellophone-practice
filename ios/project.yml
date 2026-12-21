@@ -40,7 +40,7 @@ settings:
     # 2.0 and not 1.2. Nothing below 2.0 was ever released, and this is the
     # first build that reads a chart and listens to a note (#19, #22), which
     # is a different app from the one 1.1 was, not a revision of it.
-    MARKETING_VERSION: "2.3"
+    MARKETING_VERSION: "2.4"
     # SOURCE OF TRUTH for the build number. `xcodegen generate` overwrites the
     # pbxproj from this value, so bump it HERE. Never hand-edit
     # CURRENT_PROJECT_VERSION in project.pbxproj: it is generated, it will drift,
@@ -48,7 +48,7 @@ settings:
     #
     # This counter is global and monotonic. Never restart it on a marketing
     # version bump.
-    CURRENT_PROJECT_VERSION: "10"
+    CURRENT_PROJECT_VERSION: "12"
     # Swift 5 language mode deliberately, not Swift 6. The metronome writes to
     # shared state from the audio render thread and from a scheduler queue;
     # Swift 6 strict concurrency would demand actor isolation on paths that must
@@ -62,6 +62,14 @@ settings:
     # `-importLocalizations` move translations in and out; see ios/README.
     SWIFT_EMIT_LOC_STRINGS: "YES"
     LOCALIZATION_PREFERS_STRING_CATALOGS: "YES"
+
+# The photo reader's engine (#100): a Swift port of homr, vendored whole with
+# its licence (AGPL-3.0-or-later) and changed in two places, both listed in
+# Vendor/omr-homr-ios/VENDORED.md. It brings ONNX Runtime 1.24.2 as a binary,
+# checked by SwiftPM against the checksum Microsoft's own package declared.
+packages:
+  OMRHomr:
+    path: Vendor/omr-homr-ios
 
 configs:
   Debug: debug
@@ -83,6 +91,14 @@ targets:
           # missing files. (TPS-iOS, Xcode Cloud runs #12-#14.)
           - ".claude/**"
           - ".vscode/**"
+      # The photo reader's models, copied in as the folder models/, where the
+      # engine looks for them. Not in git: scripts/fetch-photo-models.sh.
+      - path: Models/models
+        type: folder
+        buildPhase: resources
+    dependencies:
+      - package: OMRHomr
+        product: OMRHomrIOS
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.massfeller.mellophone
