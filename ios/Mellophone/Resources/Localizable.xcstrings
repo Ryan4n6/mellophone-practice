@@ -2483,6 +2483,22 @@
         }
       }
     },
+    "Honk It Up! plays your band part from a PDF or a photo and tells you if you hit the note. Free: %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Honk It Up! toca tu parte de banda desde un PDF o una foto y te dice si acertaste la nota. Gratis: %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Honk It Up! joue ta partie à partir d'un PDF ou d'une photo et te dit si tu as la bonne note. Gratuit : %@"
+          }
+        }
+      }
+    },
     "Horn": {
       "localizations": {
         "es": {
@@ -3843,6 +3859,22 @@
         }
       }
     },
+    "Send a friend the link to Honk It Up!": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mándale a un amigo el enlace de Honk It Up!"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Envoie à un ami le lien de Honk It Up!"
+          }
+        }
+      }
+    },
     "Sessions under %lld seconds are not logged": {
       "localizations": {
         "es": {
@@ -4207,6 +4239,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Touche pour l'entendre, maintiens pour vérifier si tu la joues juste"
+          }
+        }
+      }
+    },
+    "Tell your section": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pásala a tu sección"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Partage avec ton pupitre"
           }
         }
       }

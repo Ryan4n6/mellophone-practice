@@ -151,6 +151,14 @@ final class LanguageTests: XCTestCase {
         return model
     }
 
+    /// What a player sends a friend (#101) has to carry the link, whole and
+    /// with no country in it, or it opens the wrong store.
+    @MainActor
+    func testTheSharedTextCarriesTheStoreLink() {
+        XCTAssertTrue(TrainerView.shareText.hasSuffix("https://apps.apple.com/app/honk-it-up/id6802899812"),
+                      TrainerView.shareText)
+    }
+
     @MainActor
     func testADSWithNoSignIsSaidOnTheScreen() {
         var repeats = Repeats()
