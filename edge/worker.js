@@ -121,7 +121,17 @@ export function hostOf(hostname) {
   return 'other';
 }
 
-// One data point per request. blobs: kind, path, country, language, bot, host.
+// Which printed or shared link brought them (#101): "poster" for the band room
+// poster's QR code (poster.pdf, ?from=poster). Only names on this list are
+// kept, so nothing somebody types into the address can end up in the count.
+const SOURCES = ['poster'];
+export function sourceOf(url) {
+  const from = url.searchParams.get('from');
+  return SOURCES.includes(from) ? from : '';
+}
+
+// One data point per request. blobs: kind, path, country, language, bot, host,
+// source.
 // doubles: the status GitHub answered. Analytics Engine keeps it 3 months.
 export function count(env, request, url, status) {
   const kind = kindOf(request, url.pathname);
@@ -129,7 +139,7 @@ export function count(env, request, url, status) {
     indexes: [kind],
     blobs: [kind, url.pathname.slice(0, 96), (request.cf && request.cf.country) || 'XX',
       languageOf(request.headers.get('accept-language')), isBot(request.headers.get('user-agent')) ? 'bot' : 'person',
-      hostOf(url.hostname)],
+      hostOf(url.hostname), sourceOf(url)],
     doubles: [status],
   };
   if (!env || !env.HITS) {

@@ -122,13 +122,18 @@ async function local() {
   await (await call(LIVE + '/', { headers: nav, country: 'MX' })).arrayBuffer();
   ok(points.length === 1, 'one data point per request', points.length);
   const p = points[0] || { blobs: [], doubles: [], indexes: [] };
-  ok(JSON.stringify(p.blobs) === JSON.stringify(['open', '/', 'MX', 'es', 'person', 'honkitup']),
-    'kind, path, country, language, crawler or not, which name', JSON.stringify(p.blobs));
+  ok(JSON.stringify(p.blobs) === JSON.stringify(['open', '/', 'MX', 'es', 'person', 'honkitup', '']),
+    'kind, path, country, language, crawler or not, which name, no source', JSON.stringify(p.blobs));
   ok(JSON.stringify(p.doubles) === '[200]' && JSON.stringify(p.indexes) === '["open"]', 'and the status', JSON.stringify(p));
   const kept = JSON.stringify(p);
   ok(!kept.includes('Mozilla') && !kept.includes('iPhone'), 'no user agent string is kept');
   ok(!/\d+\.\d+\.\d+\.\d+|[0-9a-f]{1,4}:[0-9a-f:]+:[0-9a-f]{1,4}/i.test(kept), 'no address of any kind is kept');
   ok(!kept.includes('es-MX'), 'the language is narrowed, not the full tag');
+  points.length = 0;
+  await (await call(LIVE + '/?from=poster', { headers: nav })).arrayBuffer();
+  await (await call(LIVE + '/?from=someone%40example.com', { headers: nav })).arrayBuffer();
+  ok(points[0].blobs[0] === 'open' && points[0].blobs[1] === '/' && points[0].blobs[6] === 'poster', "a scan of the poster is an open that says so", JSON.stringify(points[0].blobs));
+  ok(points[1].blobs[6] === '' && !JSON.stringify(points[1]).includes('someone'), 'any other word in the address is not kept', JSON.stringify(points[1].blobs));
   points.length = 0;
   await (await call(LIVE + '/scripts')).arrayBuffer();
   await (await call(LIVE.replace('https:', 'http:') + '/')).arrayBuffer();
@@ -175,7 +180,7 @@ async function live() {
     `${http.status} ${http.headers.get('location')}`);
   const dir = await fetch(LIVE + '/scripts', { redirect: 'manual' });
   ok(dir.headers.get('location') === LIVE + '/scripts/', 'a GitHub redirect points here', dir.headers.get('location'));
-  for (const f of ['sw.js', 'robots.txt', 'sitemap.xml', '69b727d14809608d988288d897af67eb.txt']) {
+  for (const f of ['sw.js', 'robots.txt', 'sitemap.xml', 'poster.pdf', '69b727d14809608d988288d897af67eb.txt']) {
     const r = await fetch(`${LIVE}/${f}`);
     ok(r.status === 200, `/${f} is served at the root of the host`, r.status);
     await r.arrayBuffer();
