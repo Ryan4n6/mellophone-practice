@@ -290,6 +290,31 @@ locales, because the listing said a photo is not read and named four horns;
 the review notes gained "NEW IN 2.4: A PHOTO OF THE PAGE". The screenshots
 were not retaken and none shows a photo or a tuba (#101).
 
+**2.5 (build 13) is the store screenshots and a share card** (#101).
+Screenshots of a released version are locked, so new ones need a new version
+and a new version needs a build. Six portrait shots with a headline each, in
+English, Spanish and French, replaced a set that led with one sideways screen
+and no words. "Tell your section" on the Trainer shares a line of TEXT with the
+store link in it and not a URL, because the share sheet fetches a URL's
+preview over the network and this app makes no requests.
+
+**Remaking the store shots** is three commands, on an iPhone 17 Pro Max
+simulator with a debug build installed from anywhere:
+
+```
+bash ios/scripts/store-shots.sh <udid> <Mellophone.app> <captures>
+python3 ios/scripts/compose-store-shots.py <captures> <composed>
+python3 ios/scripts/upload-store-shots.py <appStoreVersion id> <composed>
+```
+
+The first drives the six screens with the launch arguments and waits for each
+to be drawn and still. Shot 1 is a real read of `photo-band-room-march.png` by
+the app's own reader. The second holds the headlines. The third swaps the sets
+in all five locales without ever leaving one empty. Look at every picture
+before the third: a headline has to say what its picture shows. Delete the Pro
+Max simulator afterwards. A brand new simulator takes about ten minutes to
+settle, with the load average in the hundreds.
+
 **Replacing a build that is waiting for review.** `PATCH
 /v1/reviewSubmissions/{id}` with `{"canceled": true}` works on a submission in
 `WAITING_FOR_REVIEW` (it answers `CANCELING` and the version goes to

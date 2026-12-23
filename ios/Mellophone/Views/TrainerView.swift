@@ -43,6 +43,8 @@ struct TrainerView: View {
 
             harmonicsCard
 
+            shareCard
+
             FingeringChartView(selected: model.note, instrument: prefs.instrument) { note in
                 model.select(note)
                 model.play(duration: 0.8)
@@ -234,6 +236,50 @@ struct TrainerView: View {
         }
         .buttonStyle(.plain)
         .accessibilityHint("Turns the microphone on while the tuner is open")
+    }
+
+    /// The App Store link with no country in it, so it opens the reader's own
+    /// store. The website's card uses the same one.
+    static let storeLink = "https://apps.apple.com/app/honk-it-up/id6802899812"
+
+    /// A link one player hands another (#101). In the first 50 days a shared
+    /// link turned 40% of its visitors into players and search turned 2%, and
+    /// the app had nothing to share with.
+    ///
+    /// The item is TEXT and not a URL on purpose: the share sheet looks up a
+    /// URL's title and picture over the network to draw its preview, and this
+    /// app makes no requests. Text with a link in it is just text here, and
+    /// Messages draws the preview at the other end.
+    private var shareCard: some View {
+        ShareLink(item: Self.shareText) {
+            HStack(spacing: 10) {
+                Image(systemName: "square.and.arrow.up")
+                    .scaledFont(16, .semibold)
+                    .foregroundStyle(Theme.gold)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Tell your section")
+                        .scaledFont(15, .semibold)
+                        .foregroundStyle(Theme.text)
+                    Text("Send a friend the link to Honk It Up!")
+                        .scaledFont(12)
+                        .foregroundStyle(Theme.textDim)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 4)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .simultaneousGesture(TapGesture().onEnded {
+            Log.store.info("[SHARE] share sheet asked for")
+        })
+        .card()
+    }
+
+    static var shareText: String {
+        String(localized: "Honk It Up! plays your band part from a PDF or a photo and tells you if you hit the note. Free: \(storeLink)")
     }
 
     private var rangePickers: some View {
