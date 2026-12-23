@@ -376,17 +376,15 @@ are taken and a sixth becomes a "More" list.
   engine broke every player after it, and only the test that records the real
   engine's output saw that (`PartPlayerTests`). Run that suite after touching
   the player.
-- **Version 2.3 build 10 is live on the App Store** (D.S. and D.C., #48;
-  Spanish and French, #67; text size, #66; #70; released 2026-10-28
-  17:05Z), listed in es-MX, es-ES, fr-FR and fr-CA with screenshots in
-  each. Before it: 2.2 build 8 (hand claps, #55, 2026-10-26), 2.1 build 7
-  (#51) and 2.0 build 4 (#7, 2026-10-24),
-  apps.apple.com/us/app/honk-it-up/id6802899812. **2.4 build 12 went to App Review on
-  2026-12-21** (a photo of the page read on the phone, #100, and made level,
-  #106; the tuba, the bass clef euphonium and bass clef charts, #72, #73),
-  release on approval; it has been on TestFlight for the internal group
-  since 2026-12-16. The listing in all five locales says photos and the
-  tuba now; the screenshots are still 2.3's. The next build is 13. Each next
+- **Version 2.4 build 12 is live on the App Store** (a photo of the page
+  read on the phone, #100, and made level, #106; the tuba, the bass clef
+  euphonium and bass clef charts, #72, #73; released 2026-12-23 08:58Z),
+  apps.apple.com/us/app/honk-it-up/id6802899812. Listed in es-MX, es-ES,
+  fr-FR and fr-CA too. The text in all five locales says photos and the
+  tuba; the screenshots are still 2.3's (#101). Before it: 2.3 build 10
+  (D.S. and D.C., #48; Spanish and French, #67; text size, #66; #70;
+  2026-10-28), 2.2 build 8 (hand claps, #55, 2026-10-26), 2.1 build 7
+  (#51) and 2.0 build 4 (#7, 2026-10-24). The next build is 13. Each next
   version goes through the same steps. The submit steps and what went wrong on the way are in
   `ios/README.md` under "Submitting to the App Store". The App Store
   screenshots show the sample chart; retake them the same way if the chart or

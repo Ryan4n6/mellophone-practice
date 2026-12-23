@@ -283,7 +283,8 @@ Builds 11 and 12 (version 2.4) went to the Preview group on 2026-12-14 and
 2026-12-16: a photo of the page read on the phone (#100), then the photo
 made level (#106), with the tuba, the bass clef euphonium and bass clef
 charts (#72, #73) that had been waiting since 2.3. Build 12 went to App
-Review on 2026-12-21 (submission `f65e3a78`), release on approval. The
+Review on 2026-12-21 (submission `f65e3a78`) and was approved and
+released on 2026-12-23 at 08:58Z. The
 description, keywords, promotional text and What's New changed in all five
 locales, because the listing said a photo is not read and named four horns;
 the review notes gained "NEW IN 2.4: A PHOTO OF THE PAGE". The screenshots
@@ -1913,7 +1914,7 @@ exit status 0.
 homr (https://github.com/liebharc/homr), licensed under AGPL-3.0", the words
 homr asks an app to carry, and the source of everything in the build is in
 this public repository. Ryan settled the question on 2026-12-21: the app
-ships as it is. Version 2.4 build 12 went to App Review that day.
+ships as it is. Version 2.4 build 12 went to App Review that day and went live on 2026-12-23.
 
 **Measured** (2026-12-14):
 
