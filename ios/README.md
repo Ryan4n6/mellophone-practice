@@ -291,6 +291,7 @@ the review notes gained "NEW IN 2.4: A PHOTO OF THE PAGE". The screenshots
 were not retaken and none shows a photo or a tuba (#101).
 
 **2.5 (build 13) is the store screenshots and a share card** (#101).
+Submitted on 2026-12-23 (submission `66104bf8`), release on approval.
 Screenshots of a released version are locked, so new ones need a new version
 and a new version needs a build. Six portrait shots with a headline each, in
 English, Spanish and French, replaced a set that led with one sideways screen
