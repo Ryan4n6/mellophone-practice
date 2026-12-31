@@ -233,6 +233,10 @@ Being findable is the point of #7, so it stays. To hold a release instead, PATCH
 
 ### Getting a build to a TestFlight tester
 
+The version has to exist in App Store Connect first, or `testflight.sh` stops at step
+1 (2.6 did, 2026-12-30). `POST /v1/appStoreVersions` with the `versionString` and
+`releaseType` `AFTER_APPROVAL` makes a private draft and submits nothing.
+
 `scripts/testflight.sh` only uploads. A build nobody was given is a build
 nobody sees: the one group, "Preview", is internal and does NOT get every
 build on its own (`hasAccessToAllBuilds` is false). After the upload reports
