@@ -377,17 +377,17 @@ are taken and a sixth becomes a "More" list.
   engine broke every player after it, and only the test that records the real
   engine's output saw that (`PartPlayerTests`). Run that suite after touching
   the player.
-- **Version 2.4 build 12 is live on the App Store** (a photo of the page
-  read on the phone, #100, and made level, #106; the tuba, the bass clef
-  euphonium and bass clef charts, #72, #73; released 2026-12-23 08:58Z),
+- **Version 2.5 build 13 is live on the App Store** (store screenshots with
+  headlines and the "Tell your section" share card, #101; released
+  2026-12-23 21:30Z),
   apps.apple.com/us/app/honk-it-up/id6802899812. Listed in es-MX, es-ES,
   fr-FR and fr-CA too. The text in all five locales says photos and the
-  tuba. Before it: 2.3 build 10
+  tuba. Before it: 2.4 build 12 (a photo of the page
+  read on the phone, #100, and made level, #106; the tuba, the bass clef
+  euphonium and bass clef charts, #72, #73; 2026-12-23), 2.3 build 10
   (D.S. and D.C., #48; Spanish and French, #67; text size, #66; #70;
   2026-10-28), 2.2 build 8 (hand claps, #55, 2026-10-26), 2.1 build 7
-  (#51) and 2.0 build 4 (#7, 2026-10-24). **2.5 build 13 is the
-  store screenshots with headlines and the "Tell your section" share card**
-  (#101), sent to App Review on 2026-12-23. The next build is 14. Each next
+  (#51) and 2.0 build 4 (#7, 2026-10-24). The next build is 14. Each next
   version goes through the same steps. The submit steps and what went wrong on the way are in
   `ios/README.md` under "Submitting to the App Store". The App Store
   screenshots show the sample chart; remake them with `store-shots.sh`,
