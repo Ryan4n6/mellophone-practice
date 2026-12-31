@@ -335,6 +335,7 @@ body {
   justify-content: center;
   gap: 6px;
 }
+.card > .btn-row:last-child, .card > .range-row:last-child, .metro-controls > :last-child, .timer-display > .btn-row:has(+ [hidden]) { margin-bottom: 0; }
 .btn-primary {
   background: var(--gold);
   color: #1a1a1a;
@@ -384,6 +385,25 @@ body {
   font-size: 0.875rem;
   -webkit-appearance: none;
 }
+
+/* An arrow, so a picker reads as one (#116): appearance none takes the
+   browser's away, and without it "C4" looked like a box to type in. */
+.range-row select {
+  padding-right: 34px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%238890a4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 11px 8px;
+}
+
+/* Drawn icons, not emoji (#116): an emoji is a different picture on every
+   phone, and U+25B6 is a blue box on some. Same drawings everywhere. */
+.ic { width: 1.05em; height: 1.05em; flex: none; fill: currentColor; }
+.volume-row .ic { width: 1.25rem; height: 1.25rem; color: var(--text-dim); }
+
+/* Where the keyboard is (#116). focus-visible, so a tap never draws it. */
+:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+input[type="range"]:focus-visible { outline: 2px solid var(--gold); outline-offset: 6px; }
 
 /* Harmonics */
 .harmonic-chips {
@@ -467,6 +487,8 @@ input[type="range"]::-webkit-slider-thumb {
   align-items: center;
   justify-content: center;
 }
+.tempo-btn, #tapBtn { touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+#tapBtn:active { border-color: var(--gold); color: var(--gold); }
 .tempo-btn:active { background: var(--card-border); }
 input[type="range"].tempo-slider {
   width: 100%;
@@ -578,6 +600,29 @@ input[type="range"].tempo-slider {
 }
 
 /* Drill mode */
+/* Even columns, so an answer is where the eye left it (#115). */
+.drill-answers {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(54px, 1fr));
+  gap: 6px;
+}
+.drill-answer {
+  min-height: 44px;
+  padding: 4px 2px;
+  border-radius: 9px;
+  border: 1px solid var(--card-border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.drill-answer:disabled { opacity: 0.4; cursor: default; }
+.drill-answer.right, .drill-answer.wrong { opacity: 1; color: #1a1a1a; }
+.drill-answer.right { background: var(--green); border-color: var(--green); }
+.drill-answer.wrong { background: var(--red); border-color: var(--red); }
+/* Held open, so the answers do not move under a thumb when a result shows. */
+#drillFeedback { min-height: 2.75rem; margin: 0 0 10px; display: flex; align-items: center; justify-content: center; }
 .drill-stats {
   display: flex;
   justify-content: space-around;
@@ -597,8 +642,10 @@ input[type="range"].tempo-slider {
   text-transform: uppercase;
   letter-spacing: 0.5px;
 }
+.drill-input-row input::placeholder { text-transform: none; font-weight: 400; }
+.drill-input-row { display: none; }
+@media (hover: hover) and (pointer: fine) { .drill-input-row { display: flex; } }
 .drill-input-row {
-  display: flex;
   gap: 6px;
   margin-top: 14px;
 }
@@ -623,9 +670,8 @@ input[type="range"].tempo-slider {
 }
 .drill-feedback {
   text-align: center;
-  padding: 12px;
+  padding: 6px 12px;
   border-radius: 10px;
-  margin-top: 10px;
   font-weight: 600;
   font-size: 0.875rem;
 }
@@ -668,6 +714,9 @@ input[type="range"].tempo-slider {
 .practice-log {
   margin-top: 14px;
 }
+.log-week { color: var(--gold); font-weight: 700; }
+.log-ask { font-size: 0.8125rem; margin: 14px 0 10px; }
+.btn[hidden] { display: none; }
 .log-entry {
   display: flex;
   justify-content: space-between;
@@ -982,16 +1031,35 @@ body.sheet-open { overflow: hidden; }
   .sheet-header .inst-chip-glyph { left: 7px; }
   /* "Andante" and "Allegro" touched their borders at 320 (#81). */
   .ts-btn { font-size: 0.8125rem; }
-  /* The answer box gets the whole row, the buttons share the one under it:
-     beside "Comprobar" it was 66px, too narrow for a typed "SOL#4" (#81). */
-  .drill-input-row { flex-wrap: wrap; }
-  .drill-input-row input { flex-basis: 100%; }
-  .drill-input-row .btn { flex: 1; }
 }
 @media (max-width: 380px) {
   .note-name { font-size: 2.75rem; }
   .valve { width: 44px; height: 44px; font-size: 1rem; }
   .chart-grid { grid-template-columns: 1fr; }
+}
+
+/* A laptop or a Chromebook (#116): the fingering chart beside the tab, not
+   several screens under it, and it stays while a long tab scrolls. Rows are
+   named by number because the app's card is above the tabs on an iPad and last
+   everywhere else; an empty row takes no room. Not in the Play preview, which
+   hides the chart. */
+@media (min-width: 1000px) {
+  body:not(.arcade) .app {
+    max-width: 1020px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 420px);
+    grid-template-rows: repeat(5, auto);
+    column-gap: 20px;
+    align-items: start;
+  }
+  body:not(.arcade) .header { grid-area: 1 / 1 / 2 / 3; }
+  body:not(.arcade) .tabs { grid-area: 3 / 1 / 4 / 3; }
+  body:not(.arcade) .panel { grid-area: 4 / 1 / 5 / 2; }
+  body:not(.arcade) #chartCard { grid-area: 4 / 2 / 5 / 3; position: sticky; top: 14px; }
+  body:not(.arcade) .app-plug { grid-area: 5 / 1 / 6 / 3; }
+  body:not(.arcade) .app-plug:has(+ .tabs) { grid-area: 2 / 1 / 3 / 3; }
+  /* All of it on a Chromebook's screen, or its end is never seen. */
+  body:not(.arcade) .chart-row { padding: 6px 12px; }
 }
 
 /* ===== Play (preview, #95) =====
@@ -1135,6 +1203,17 @@ body.arcade .scale-item { padding: 12px 14px; }
 </head>
 <body>
 
+<!-- The page's icons (#116), drawn here once and used by name (icon()). -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="ic-play" viewBox="0 0 24 24"><path d="M7 4.2v15.6a1 1 0 0 0 1.5.9l12.6-7.8a1 1 0 0 0 0-1.8L8.500 3.300A1 1 0 0 0 7 4.200z"/></symbol>
+  <symbol id="ic-pause" viewBox="0 0 24 24"><path d="M6 4h4.200v16H6zM13.800 4H18v16h-4.200z"/></symbol>
+  <symbol id="ic-stop" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/></symbol>
+  <symbol id="ic-sound" viewBox="0 0 24 24"><path d="M3 9v6h4l5 4.500v-15L7 9z"/><path d="M15 8.500a5 5 0 0 1 0 7M17.800 5.500a9 9 0 0 1 0 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="ic-quiet" viewBox="0 0 24 24"><path d="M3 9v6h4l5 4.500v-15L7 9z"/><path d="M15 8.500a5 5 0 0 1 0 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="ic-dice" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M6 3h12a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3zm2 3.500a1.600 1.600 0 1 0 0 3.200 1.600 1.600 0 0 0 0-3.200zm8 0a1.600 1.600 0 1 0 0 3.200 1.600 1.600 0 0 0 0-3.200zm-4 3.900a1.600 1.600 0 1 0 0 3.200 1.600 1.600 0 0 0 0-3.200zm-4 3.900a1.600 1.600 0 1 0 0 3.200 1.600 1.600 0 0 0 0-3.200zm8 0a1.600 1.600 0 1 0 0 3.200 1.600 1.600 0 0 0 0-3.200z"/></symbol>
+  <symbol id="ic-eye" viewBox="0 0 24 24"><path d="M2 12s3.600-6.500 10-6.500S22 12 22 12s-3.600 6.500-10 6.500S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="12" r="3.200"/></symbol>
+</svg>
+
 <div class="app">
 
   <div class="header">
@@ -1235,9 +1314,9 @@ body.arcade .scale-item { padding: 12px 14px; }
 
       <!-- Buttons -->
       <div class="btn-row">
-        <button class="btn btn-primary" onclick="playCurrentNote()">&#x1f50a; Play</button>
-        <button class="btn btn-primary" onclick="randomNote()">&#x1f3b2; Random</button>
-        <button class="btn btn-secondary" id="hideBtn" onclick="toggleHide()">&#x1f441; Hide</button>
+        <button class="btn btn-primary" onclick="playCurrentNote()"><svg class="ic" aria-hidden="true"><use href="#ic-sound"/></svg> Play</button>
+        <button class="btn btn-primary" onclick="randomNote()"><svg class="ic" aria-hidden="true"><use href="#ic-dice"/></svg> Random</button>
+        <button class="btn btn-secondary" id="hideBtn" onclick="toggleHide()"><svg class="ic" aria-hidden="true"><use href="#ic-eye"/></svg> Hide</button>
       </div>
 
       <!-- Instrument -->
@@ -1284,9 +1363,9 @@ body.arcade .scale-item { padding: 12px 14px; }
 
       <!-- Volume -->
       <div class="volume-row" style="margin-top:14px;">
-        <span>&#x1f509;</span>
-        <input type="range" id="volume" min="0.01" max="1" value="0.25" step="0.01">
-        <span>&#x1f50a;</span>
+        <svg class="ic" aria-hidden="true"><use href="#ic-quiet"/></svg>
+        <input type="range" id="volume" aria-label="Volume" min="0.01" max="1" value="0.25" step="0.01">
+        <svg class="ic" aria-hidden="true"><use href="#ic-sound"/></svg>
       </div>
     </div>
 
@@ -1337,8 +1416,8 @@ body.arcade .scale-item { padding: 12px 14px; }
       <p class="scale-desc" id="scaleDetailDesc"></p>
       <div class="scale-notes-display" id="scaleNotes"></div>
       <div class="btn-row" style="margin-top:14px;">
-        <button class="btn btn-primary" onclick="playScale()">&#x25b6; Play Scale</button>
-        <button class="btn btn-secondary" onclick="stopScale()">&#x23f9; Stop</button>
+        <button class="btn btn-primary" onclick="playScale()"><svg class="ic" aria-hidden="true"><use href="#ic-play"/></svg> Play</button>
+        <button class="btn btn-secondary" onclick="stopScale()"><svg class="ic" aria-hidden="true"><use href="#ic-stop"/></svg> Stop</button>
         <button class="btn btn-secondary" id="scaleLoop" aria-pressed="false" onclick="toggleScaleLoop()">Loop</button>
       </div>
       <div class="range-row" style="margin-top:10px;">
@@ -1361,34 +1440,7 @@ body.arcade .scale-item { padding: 12px 14px; }
   <div id="panel-drill" class="panel">
     <div class="card">
       <h2>Note Recognition Drill</h2>
-      <p style="font-size: 0.8125rem;color:var(--text-dim);margin-bottom:14px;">
-        See a note on the staff, type its name. Sharpen your reading.
-      </p>
-
-      <div class="drill-options">
-        <label><input type="checkbox" id="drillSharps" checked> Include sharps</label>
-        <label><input type="checkbox" id="drillFlats" checked> Include flats</label>
-        <label><input type="checkbox" id="drillAudio" checked> Play audio</label>
-      </div>
-
-      <div class="drill-stats">
-        <div class="drill-stat">
-          <div class="value" id="drillScore">0</div>
-          <div class="label">Correct</div>
-        </div>
-        <div class="drill-stat">
-          <div class="value" id="drillTotal">0</div>
-          <div class="label">Total</div>
-        </div>
-        <div class="drill-stat">
-          <div class="value" id="drillPct">0%</div>
-          <div class="label">Accuracy</div>
-        </div>
-        <div class="drill-stat">
-          <div class="value" id="drillStreak">0</div>
-          <div class="label">Streak</div>
-        </div>
-      </div>
+      <p style="font-size: 0.8125rem;color:var(--text-dim);margin-bottom:14px;">See a note, name it</p>
 
       <div class="staff-wrap">
         <svg id="drillStaff" viewBox="0 0 420 230">
@@ -1436,15 +1488,44 @@ body.arcade .scale-item { padding: 12px 14px; }
         </svg>
       </div>
 
+      <div id="drillFeedback" aria-live="polite"></div>
+      <!-- The iOS grid (#115): one thumb, no keyboard, a horn in the other
+           hand. Filled from the practice range by buildDrillAnswers. -->
+      <div class="drill-answers" id="drillAnswers"></div>
+      <!-- Typing stays for a computer, where it is quicker. Not shown where
+           the pointer is a finger. -->
       <div class="drill-input-row">
         <input type="text" id="drillInput" placeholder="Type note (e.g. C5, Bb4)" autocomplete="off" autocapitalize="off" maxlength="6">
-        <button class="btn btn-primary btn-small" onclick="checkDrill()">Check</button>
-        <button class="btn btn-secondary btn-small" onclick="skipDrill()">Skip</button>
+        <button class="btn btn-secondary btn-small" onclick="checkDrill()">Check</button>
       </div>
-      <div id="drillFeedback"></div>
-
       <div class="btn-row" style="margin-top:14px;">
+        <button class="btn btn-secondary" onclick="skipDrill()">Skip</button>
         <button class="btn btn-secondary" onclick="resetDrill()">Reset Score</button>
+      </div>
+
+      <div class="drill-stats">
+        <div class="drill-stat">
+          <div class="value" id="drillScore">0</div>
+          <div class="label">Correct</div>
+        </div>
+        <div class="drill-stat">
+          <div class="value" id="drillTotal">0</div>
+          <div class="label">Total</div>
+        </div>
+        <div class="drill-stat">
+          <div class="value" id="drillPct">0%</div>
+          <div class="label">Accuracy</div>
+        </div>
+        <div class="drill-stat">
+          <div class="value" id="drillStreak">0</div>
+          <div class="label">Streak</div>
+        </div>
+      </div>
+
+      <div class="drill-options">
+        <label><input type="checkbox" id="drillSharps" checked onchange="drillOptionsChanged()"> Include sharps</label>
+        <label><input type="checkbox" id="drillFlats" checked onchange="drillOptionsChanged()"> Include flats</label>
+        <label><input type="checkbox" id="drillAudio" checked> Play audio</label>
       </div>
     </div>
   </div>
@@ -1458,9 +1539,9 @@ body.arcade .scale-item { padding: 12px 14px; }
         <div class="tempo-label">BPM</div>
 
         <div class="tempo-adjust">
-          <button class="tempo-btn" onclick="changeTempo(-5)">−</button>
-          <input type="range" class="tempo-slider" id="tempoSlider" min="40" max="220" value="120" step="1" oninput="setTempo(this.value)">
-          <button class="tempo-btn" onclick="changeTempo(5)">+</button>
+          <button class="tempo-btn" data-step="-1" aria-label="Decrease tempo 1 BPM">−</button>
+          <input type="range" class="tempo-slider" id="tempoSlider" aria-label="Tempo" min="40" max="220" value="120" step="1" oninput="setTempo(this.value)">
+          <button class="tempo-btn" data-step="1" aria-label="Increase tempo 1 BPM">+</button>
         </div>
 
         <div class="beat-dots" id="beatDots">
@@ -1471,23 +1552,24 @@ body.arcade .scale-item { padding: 12px 14px; }
         </div>
 
         <div class="btn-row">
-          <button class="btn btn-primary" id="metroBtn" onclick="toggleMetronome()">&#x25b6; Start</button>
+          <button class="btn btn-primary" id="metroBtn" onclick="toggleMetronome()"><svg class="ic" aria-hidden="true"><use href="#ic-play"/></svg> Start</button>
+          <button class="btn btn-secondary" id="tapBtn">Tap tempo</button>
         </div>
 
         <h3 style="margin-top:14px;">Time Signature</h3>
         <div class="time-sig-row">
-          <button class="ts-btn" onclick="setTimeSig(2)">2/4</button>
-          <button class="ts-btn" onclick="setTimeSig(3)">3/4</button>
-          <button class="ts-btn active" onclick="setTimeSig(4)">4/4</button>
-          <button class="ts-btn" onclick="setTimeSig(6)">6/8</button>
+          <button class="ts-btn" data-beats="2" onclick="setTimeSig(2)">2/4</button>
+          <button class="ts-btn" data-beats="3" onclick="setTimeSig(3)">3/4</button>
+          <button class="ts-btn active" data-beats="4" onclick="setTimeSig(4)">4/4</button>
+          <button class="ts-btn" data-beats="6" onclick="setTimeSig(6)">6/8</button>
         </div>
 
         <h3 style="margin-top:14px;">Presets</h3>
         <div class="time-sig-row">
-          <button class="ts-btn" onclick="setTempo(60)">Largo</button>
-          <button class="ts-btn" onclick="setTempo(80)">Andante</button>
-          <button class="ts-btn" onclick="setTempo(120)">Allegro</button>
-          <button class="ts-btn" onclick="setTempo(160)">Vivace</button>
+          <button class="ts-btn" data-bpm="60" onclick="setTempo(60)">Largo</button>
+          <button class="ts-btn" data-bpm="80" onclick="setTempo(80)">Andante</button>
+          <button class="ts-btn" data-bpm="120" onclick="setTempo(120)">Allegro</button>
+          <button class="ts-btn" data-bpm="160" onclick="setTempo(160)">Vivace</button>
         </div>
       </div>
     </div>
@@ -1500,10 +1582,13 @@ body.arcade .scale-item { padding: 12px 14px; }
       <div class="timer-display">
         <div class="timer-time" id="timerDisplay">00:00</div>
         <div class="btn-row">
-          <button class="btn btn-primary" id="timerBtn" onclick="toggleTimer()">&#x25b6; Start</button>
+          <button class="btn btn-primary" id="timerBtn" onclick="toggleTimer()"><svg class="ic" aria-hidden="true"><use href="#ic-play"/></svg> Start</button>
           <button class="btn btn-secondary" onclick="resetTimer()">Reset</button>
+        </div>
+        <div class="btn-row">
           <button class="btn btn-secondary" onclick="saveSession()">Save Session</button>
         </div>
+        <p class="scale-desc" id="timerNotice" role="status" hidden></p>
       </div>
     </div>
 
@@ -1512,7 +1597,14 @@ body.arcade .scale-item { padding: 12px 14px; }
       <div id="practiceLog" class="practice-log">
         <p style="font-size: 0.8125rem;color:var(--text-dim);">No sessions logged yet.</p>
       </div>
-      <button class="btn btn-danger btn-small" style="margin-top:10px;" onclick="clearLog()">Clear Log</button>
+      <button class="btn btn-danger btn-small" id="logClear" style="margin-top:10px;" hidden onclick="askClearLog(true)">Clear Log</button>
+      <div id="logClearAsk" hidden>
+        <p class="log-ask">Clear every session? This cannot be undone.</p>
+        <div class="btn-row">
+          <button class="btn btn-danger" onclick="clearLog()">Clear Log</button>
+          <button class="btn btn-secondary" onclick="askClearLog(false)">Cancel</button>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -1646,7 +1738,7 @@ body.arcade .scale-item { padding: 12px 14px; }
     </div>
     <div class="card check-hearing" id="checkHearing"></div>
     <div class="card">
-      <button class="btn btn-primary check-btn" onclick="hearIt()">&#x1f50a; Hear it</button>
+      <button class="btn btn-primary check-btn" onclick="hearIt()"><svg class="ic" aria-hidden="true"><use href="#ic-sound"/></svg> Hear it</button>
       <p class="check-line" id="checkSounding"></p>
     </div>
     <!-- The commonest reason a horn in tune yesterday is not today, and no
@@ -7385,6 +7477,9 @@ let drillCorrect = 0;
 let drillTotal = 0;
 let drillStreak = 0;
 let drillNote = null;
+// The next question on its way while a result is on screen. Not null means the
+// question is answered, and nothing else may answer it (#115).
+let drillPending = null;
 let scaleTimeout = null;
 let scalePlayIndex = -1;
 
@@ -7750,7 +7845,6 @@ const STRINGS = {
    "Reading the picture": "Leyendo la imagen",
    "Pause": "Pausa",
    "Play": "Escuchar",
-   "Play Scale": "Escuchar la escala",
    "Play audio": "Reproducir sonido",
    "Play it and hold it": "Tócala y mantenla",
    "Play loop": "Escuchar en bucle",
@@ -7785,9 +7879,17 @@ const STRINGS = {
    "Save Session": "Guardar sesión",
    "Scales": "Escalas",
    "Scales & Exercises": "Escalas y ejercicios",
-   "See a note on the staff, type its name. Sharpen your reading.": "Mira una nota en el pentagrama y escribe su nombre. Afina tu lectura.",
    "Sharp": "Alto",
    "Show": "Mostrar",
+   "Tap tempo": "Marcar tempo",
+   "Decrease tempo 1 BPM": "Bajar el tempo 1 BPM",
+   "Increase tempo 1 BPM": "Subir el tempo 1 BPM",
+   "Last 7 days: %@": "Últimos 7 días: %@",
+   "Clear every session? This cannot be undone.": "¿Borrar todas las sesiones? No se puede deshacer.",
+   "Volume": "Volumen",
+   "Tempo": "Tempo",
+   "See a note, name it": "Mira una nota y nómbrala",
+   "Sessions under %lld seconds are not logged": "Las sesiones de menos de %lld segundos no se registran",
    "Skip": "Saltar",
    "Skipped, it was %@ (%@)": "Saltada, era %1$@ (%2$@)",
    "Slow": "Lento",
@@ -8055,7 +8157,6 @@ const STRINGS = {
    "Reading the picture": "Lecture de l'image",
    "Pause": "Pause",
    "Play": "Jouer",
-   "Play Scale": "Jouer la gamme",
    "Play audio": "Jouer le son",
    "Play it and hold it": "Joue-la et tiens-la",
    "Play loop": "Jouer en boucle",
@@ -8090,9 +8191,17 @@ const STRINGS = {
    "Save Session": "Enregistrer la séance",
    "Scales": "Gammes",
    "Scales & Exercises": "Gammes et exercices",
-   "See a note on the staff, type its name. Sharpen your reading.": "Vois une note sur la portée, tape son nom. Aiguise ta lecture.",
    "Sharp": "Trop haut",
    "Show": "Afficher",
+   "Tap tempo": "Taper le tempo",
+   "Decrease tempo 1 BPM": "Baisser le tempo de 1 BPM",
+   "Increase tempo 1 BPM": "Monter le tempo de 1 BPM",
+   "Last 7 days: %@": "7 derniers jours : %@",
+   "Clear every session? This cannot be undone.": "Effacer toutes les séances ? C'est définitif.",
+   "Volume": "Volume",
+   "Tempo": "Tempo",
+   "See a note, name it": "Vois une note, nomme-la",
+   "Sessions under %lld seconds are not logged": "Les séances de moins de %lld secondes ne sont pas enregistrées",
    "Skip": "Passer",
    "Skipped, it was %@ (%@)": "Passée, c'était %1$@ (%2$@)",
    "Slow": "Lent",
@@ -8570,7 +8679,7 @@ function arcadeRunOpen(index) {
       <div id="pgRunButtons">
         <button class="btn btn-primary pg-big" onclick="arcadeRunGo()">🎤 Start</button>
         <div class="pg-row">
-          <button class="btn btn-secondary" onclick="arcadeRunHear()">🔊 Hear it</button>
+          <button class="btn btn-secondary" onclick="arcadeRunHear()">${icon('sound')} Hear it</button>
           <button class="btn btn-secondary" onclick="arcadeRunTaps()">👆 No mic</button>
         </div>
       </div>
@@ -8910,6 +9019,9 @@ function init() {
   // Builds the chart, the scale list and the current note for the chosen horn.
   applyInstrument();
   newDrillNote(true);
+  loadMetronome();
+  installMetronome();
+  loadTimer();
 
   document.getElementById('drillInput').addEventListener('keydown', e => {
     if (e.key === 'Enter') checkDrill();
@@ -8940,6 +9052,15 @@ function registerOffline() {
   navigator.serviceWorker.register('sw.js').then(
     reg => console.info(`[OFFLINE] worker registered for ${reg.scope}`),
     e => console.error(`[OFFLINE] worker failed to register, the page will need a signal: ${e}`));
+}
+
+// ===================== ICONS (#116) =====================
+function icon(name) { return `<svg class="ic" aria-hidden="true"><use href="#ic-${name}"/></svg>`; }
+
+// A button that changes its words keeps its picture. The words go in as text.
+function setButton(btn, name, words) {
+  btn.innerHTML = icon(name);
+  btn.append(' ' + words);
 }
 
 // ===================== PANELS =====================
@@ -9004,12 +9125,7 @@ function applyInstrument() {
   }
   // Redraws the valve diagram, the fingering label and the Same Fingering card.
   setNote(currentNote);
-  if (drillNote && !getRange().some(n => n.name === drillNote.name)) {
-    console.info(`[DRILL] ${drillNote.name} is not on ${instrument}, asking another`);
-    newDrillNote(true);
-  } else if (drillNote) {
-    drawNoteOnStaff('drillStaff', drillNote, 'd-');
-  }
+  refreshDrill();
   // The chip on every screen says the same horn the picker does (#57, #36 on
   // iOS), and an open check screen is aimed at the new horn's pitch.
   syncInstrumentChips();
@@ -9051,8 +9167,9 @@ function populateRangeSelects() {
 function saveRange() {
   localStorage.setItem('mello-range-low', document.getElementById('rangeLow').value);
   localStorage.setItem('mello-range-high', document.getElementById('rangeHigh').value);
+  // The drill's answers are this range (#115).
+  refreshDrill();
 }
-
 
 function getRange() {
   const lowName = document.getElementById('rangeLow').value;
@@ -9181,10 +9298,10 @@ function toggleHide() {
   isHidden = !isHidden;
   const btn = document.getElementById('hideBtn');
   if (isHidden) {
-    btn.textContent = '👁 ' + t('Show');
+    setButton(btn, 'eye', t('Show'));
     applyHide();
   } else {
-    btn.textContent = '👁 ' + t('Hide');
+    setButton(btn, 'eye', t('Hide'));
     document.getElementById('noteName').style.visibility = 'visible';
     document.getElementById('noteFreq').style.visibility = 'visible';
     document.querySelector('.fingering-display').style.visibility = 'visible';
@@ -12151,7 +12268,7 @@ function renderTransport() {
   const playing = !!partPlayer.session;
   const play = document.getElementById('chartPlay');
   play.disabled = playing;
-  play.textContent = '▶ ' + (part.loop ? t('Play loop') : t('Play'));
+  setButton(play, 'play', part.loop ? t('Play loop') : t('Play'));
 }
 
 function toggleCountIn() { stopPart(); localStorage.setItem('mello-part-count-in', localStorage.getItem('mello-part-count-in') === '0' ? '1' : '0'); renderTransport(); }
@@ -12344,15 +12461,34 @@ function loadScaleSpeed() {
 }
 
 // ===================== DRILL =====================
-// `quiet` for a horn change, which asks a new note without sounding it.
-function newDrillNote(quiet) {
+// What can be asked, which is what can be tapped: the practice range, less what
+// is switched off. Never empty, or there would be nothing to ask.
+function drillPool() {
   const range = getRange();
-  let pool = range;
   const sharps = document.getElementById('drillSharps').checked;
   const flats = document.getElementById('drillFlats').checked;
-  if (!sharps) pool = pool.filter(n => !n.name.includes('#'));
-  if (!flats) pool = pool.filter(n => !n.name.includes('b'));
-  if (pool.length === 0) pool = range;
+  const pool = range.filter(n => (sharps || !n.name.includes('#')) && (flats || !n.name.includes('b')));
+  return pool.length ? pool : range;
+}
+
+function buildDrillAnswers(pool) {
+  const box = document.getElementById('drillAnswers');
+  box.textContent = '';
+  for (const note of pool) {
+    const b = document.createElement('button');
+    b.className = 'drill-answer';
+    b.dataset.note = note.name;
+    b.textContent = showNote(note.name);
+    b.onclick = () => answerDrill(note.name);
+    box.append(b);
+  }
+}
+
+// `quiet` for a horn change, which asks a new note without sounding it.
+function newDrillNote(quiet) {
+  clearTimeout(drillPending);
+  drillPending = null;
+  const pool = drillPool();
 
   let next;
   do {
@@ -12361,47 +12497,84 @@ function newDrillNote(quiet) {
 
   drillNote = next;
   drawNoteOnStaff('drillStaff', next, 'd-');
-  document.getElementById('drillInput').value = '';
-  document.getElementById('drillFeedback').innerHTML = '';
-  document.getElementById('drillInput').focus();
+  buildDrillAnswers(pool);
+  const input = document.getElementById('drillInput'), fb = document.getElementById('drillFeedback');
+  input.value = '';
+  fb.textContent = '';
+  fb.className = '';
+  // Hidden where the pointer is a finger, and focus does nothing to it there,
+  // so no keyboard comes up over the answers.
+  input.focus({ preventScroll: true });
 
   if (!quiet && document.getElementById('drillAudio').checked) {
     playTone(next.freq, 1.0);
   }
 }
 
+// A question that can no longer be tapped is replaced (#72, #115): another
+// horn, a moved practice range, sharps switched off.
+function refreshDrill() {
+  if (!drillNote) return;
+  const pool = drillPool();
+  if (pool.some(n => n.name === drillNote.name)) {
+    drawNoteOnStaff('drillStaff', drillNote, 'd-');
+    if (!drillPending) buildDrillAnswers(pool);
+    return;
+  }
+  console.info(`[DRILL] ${drillNote.name} is not among the answers now, asking another`);
+  newDrillNote(true);
+}
+
+function drillOptionsChanged() { refreshDrill(); }
+
 function checkDrill() {
   const input = document.getElementById('drillInput').value.trim();
   if (!input) return;
-
-  const fb = document.getElementById('drillFeedback');
-  drillTotal++;
-
   // Do Re Mi is read too, in the student's octave count (#68).
-  const normalized = parseNoteAnswer(input) || normalizeNoteName(input);
-  const target = normalizeNoteName(drillNote.name);
+  answerDrill(parseNoteAnswer(input) || normalizeNoteName(input));
+}
 
-  // Accept enharmonic equivalents
-  const isCorrect = normalized === target ||
-    NOTES.filter(n => n.freq === drillNote.freq).some(n => normalizeNoteName(n.name) === normalized);
+// Same pitch is the same note, however it is spelled.
+function drillIsRight(name, asked) {
+  const target = normalizeNoteName(asked.name), given = normalizeNoteName(name);
+  return given === target || NOTES.some(n => n.freq === asked.freq && normalizeNoteName(n.name) === given);
+}
 
+function answerDrill(name) {
+  // One answer a question. Enter pressed twice used to count twice and queue
+  // two new notes, so the first of them went by unseen (#115).
+  if (drillPending) { console.info(`[DRILL] ${name} ignored, a result is showing`); return; }
+  const fb = document.getElementById('drillFeedback');
+  const isCorrect = drillIsRight(name, drillNote);
+  drillTotal++;
   if (isCorrect) {
     drillCorrect++;
     drillStreak++;
     fb.className = 'drill-feedback correct';
     fb.textContent = drillStreak > 1 ? t('Correct, %lld in a row', drillStreak) : t('Correct!');
-    setTimeout(newDrillNote, 800);
   } else {
     drillStreak = 0;
     fb.className = 'drill-feedback wrong';
     fb.textContent = t('Wrong, it was %@ (%@)', showNote(drillNote.name), drillFingering());
-    setTimeout(newDrillNote, 2000);
   }
+  showDrillResult(isCorrect ? null : name, isCorrect ? 800 : 2000);
+  console.info(`[DRILL] asked ${drillNote.name}, got ${name}, ${isCorrect ? 'right' : 'wrong'}, ${drillCorrect}/${drillTotal}`);
 
   document.getElementById('drillScore').textContent = drillCorrect;
   document.getElementById('drillTotal').textContent = drillTotal;
   document.getElementById('drillPct').textContent = new Intl.NumberFormat(LANGUAGE, { style: 'percent' }).format(Math.round(drillCorrect / drillTotal * 100) / 100);
   document.getElementById('drillStreak').textContent = drillStreak;
+}
+
+// The right answer in green, the one that was tapped in red, and nothing to
+// tap until the next note.
+function showDrillResult(wrongName, delay) {
+  document.querySelectorAll('#drillAnswers .drill-answer').forEach(b => {
+    b.disabled = true;
+    if (drillIsRight(b.dataset.note, drillNote)) b.classList.add('right');
+    else if (b.dataset.note === wrongName) b.classList.add('wrong');
+  });
+  drillPending = setTimeout(newDrillNote, delay);
 }
 
 // The fingering for the CURRENT instrument, not the stored mellophone one. This
@@ -12418,12 +12591,13 @@ function normalizeNoteName(name) {
 }
 
 function skipDrill() {
+  if (drillPending) return;
   const fb = document.getElementById('drillFeedback');
   fb.className = 'drill-feedback wrong';
   fb.textContent = t('Skipped, it was %@ (%@)', showNote(drillNote.name), drillFingering());
   drillStreak = 0;
   document.getElementById('drillStreak').textContent = 0;
-  setTimeout(newDrillNote, 1500);
+  showDrillResult(null, 1500);
 }
 
 function resetDrill() {
@@ -12434,7 +12608,6 @@ function resetDrill() {
   document.getElementById('drillTotal').textContent = 0;
   document.getElementById('drillPct').textContent = new Intl.NumberFormat(LANGUAGE, { style: 'percent' }).format(0);
   document.getElementById('drillStreak').textContent = 0;
-  document.getElementById('drillFeedback').innerHTML = '';
   newDrillNote();
 }
 
@@ -12541,7 +12714,7 @@ function toggleMetronome() {
   metroRunning = !metroRunning;
   const btn = document.getElementById('metroBtn');
   if (metroRunning) {
-    btn.textContent = '\u23f8 ' + t('Stop');
+    setButton(btn, 'pause', t('Stop'));
     const ctx = getAudioCtx();
     if (ctx.state === 'suspended') ctx.resume();
     // A hair in the future, so the first click is booked rather than late.
@@ -12550,7 +12723,7 @@ function toggleMetronome() {
     metroInterval = setInterval(metroPump, METRO_WAKE_MS);
     metroFrame = requestAnimationFrame(metroDraw);
   } else {
-    btn.textContent = '\u25b6 ' + t('Start');
+    setButton(btn, 'play', t('Start'));
     clearInterval(metroInterval);
     cancelAnimationFrame(metroFrame);
     metroSchedule = null;
@@ -12562,8 +12735,8 @@ function toggleMetronome() {
 
 function setTempo(val) {
   tempo = parseInt(val);
-  document.getElementById('tempoDisplay').textContent = tempo;
-  document.getElementById('tempoSlider').value = tempo;
+  showTempo();
+  localStorage.setItem('mello-metro-tempo', tempo);
   if (metroRunning && metroSchedule && metroNext > 0) {
     // Carry the place in the bar across the change: the next click is the
     // beat after the last one booked.
@@ -12572,78 +12745,223 @@ function setTempo(val) {
   }
 }
 
+function showTempo() {
+  document.getElementById('tempoDisplay').textContent = tempo;
+  document.getElementById('tempoSlider').value = tempo;
+  document.querySelectorAll('#panel-metro [data-bpm]').forEach(b => b.classList.toggle('active', Number(b.dataset.bpm) === tempo));
+}
+
 function changeTempo(delta) {
   setTempo(Math.max(40, Math.min(220, tempo + delta)));
 }
 
 function setTimeSig(n) {
   timeSig = n;
-  document.querySelectorAll('#panel-metro .ts-btn').forEach(b => b.classList.remove('active'));
-  event.target.classList.add('active');
-
-  const dots = document.getElementById('beatDots');
-  dots.innerHTML = '';
-  for (let i = 0; i < n; i++) {
-    const d = document.createElement('div');
-    d.className = 'beat-dot';
-    dots.appendChild(d);
-  }
-
+  showTimeSig();
+  localStorage.setItem('mello-metro-beats', n);
   // A new meter starts on its downbeat.
   if (metroRunning) metroReanchor(0);
 }
 
-// ===================== TIMER =====================
-function toggleTimer() {
-  timerRunning = !timerRunning;
-  const btn = document.getElementById('timerBtn');
-  const display = document.getElementById('timerDisplay');
-
-  if (timerRunning) {
-    btn.textContent = '\u23f8 ' + t('Pause');
-    display.classList.add('running');
-    timerInterval = setInterval(() => {
-      timerSeconds++;
-      display.textContent = formatTime(timerSeconds);
-    }, 1000);
-  } else {
-    btn.textContent = '\u25b6 ' + t('Resume');
-    display.classList.remove('running');
-    clearInterval(timerInterval);
+function showTimeSig() {
+  document.querySelectorAll('#panel-metro [data-beats]').forEach(b => b.classList.toggle('active', Number(b.dataset.beats) === timeSig));
+  const dots = document.getElementById('beatDots');
+  dots.innerHTML = '';
+  for (let i = 0; i < timeSig; i++) {
+    const d = document.createElement('div');
+    d.className = 'beat-dot';
+    dots.appendChild(d);
   }
 }
 
-function resetTimer() {
-  timerRunning = false;
-  clearInterval(timerInterval);
-  timerSeconds = 0;
-  document.getElementById('timerDisplay').textContent = '00:00';
-  document.getElementById('timerDisplay').classList.remove('running');
-  document.getElementById('timerBtn').textContent = '\u25b6 ' + t('Start');
+// The tempo and the meter from last time (#114). A value the page does not
+// offer is left alone and said.
+function loadMetronome() {
+  const savedTempo = localStorage.getItem('mello-metro-tempo'), savedBeats = localStorage.getItem('mello-metro-beats');
+  const bpm = Number(savedTempo), beats = Number(savedBeats);
+  if (Number.isInteger(bpm) && bpm >= 40 && bpm <= 220) tempo = bpm;
+  else if (savedTempo !== null) console.error(`[METRO] ignored a saved tempo: ${savedTempo}`);
+  if ([2, 3, 4, 6].includes(beats)) timeSig = beats;
+  else if (savedBeats !== null) console.error(`[METRO] ignored a saved meter: ${savedBeats}`);
+  showTempo();
+  showTimeSig();
 }
 
+// Tap tempo (#114), the twin of TapTempo.swift. The tempo is the average of
+// the taps held, so one early tap moves it a little and not a lot. A gap
+// longer than the slowest beat offered (40 BPM is 1.5 s) starts over, and so
+// does a gap that is nothing like the ones before it: that is a new tempo.
+const TAP_GAP = 2.0, TAP_KEEP = 6, TAP_CHANGE = 0.3;
+function tapTempo(taps, now) {
+  const last = taps[taps.length - 1];
+  if (last === undefined || now - last > TAP_GAP || now <= last) return { taps: [now], bpm: null };
+  let kept = taps;
+  if (taps.length > 1) {
+    const period = (last - taps[0]) / (taps.length - 1);
+    if (Math.abs((now - last) - period) > period * TAP_CHANGE) kept = [last];
+  }
+  kept = kept.concat(now).slice(-TAP_KEEP);
+  const bpm = Math.round(60 * (kept.length - 1) / (now - kept[0]));
+  return { taps: kept, bpm: Math.max(40, Math.min(220, bpm)) };
+}
+
+let tempoTaps = [];
+function tapTempoNow(ms) {
+  const tapped = tapTempo(tempoTaps, ms / 1000);
+  tempoTaps = tapped.taps;
+  if (tapped.bpm === null) return;
+  console.info(`[METRO] tapped ${tapped.bpm} from ${tapped.taps.length} taps`);
+  setTempo(tapped.bpm);
+}
+
+// The finger going down is the beat, not coming up. A click with no pointer
+// behind it (detail 0) is the keyboard's. Held, a step button runs.
+function installMetronome() {
+  const tap = document.getElementById('tapBtn');
+  tap.addEventListener('pointerdown', e => tapTempoNow(e.timeStamp));
+  tap.addEventListener('click', e => { if (e.detail === 0) tapTempoNow(e.timeStamp); });
+  document.querySelectorAll('.tempo-btn').forEach(btn => {
+    const step = Number(btn.dataset.step);
+    let timer = null, ran = false;
+    const stop = () => { clearTimeout(timer); timer = null; };
+    btn.addEventListener('pointerdown', () => {
+      stop(); ran = false;
+      const run = () => { ran = true; changeTempo(step); timer = setTimeout(run, 70); };
+      timer = setTimeout(run, 450);
+    });
+    for (const end of ['pointerup', 'pointercancel', 'pointerleave']) btn.addEventListener(end, stop);
+    btn.addEventListener('contextmenu', e => e.preventDefault());
+    btn.addEventListener('click', e => { if (!ran || e.detail === 0) changeTempo(step); ran = false; });
+  });
+}
+
+// ===================== TIMER =====================
+// Counted from the clock on the wall, the way PracticeTimer.swift does it
+// (#113). It used to add one every second, and a page behind a dark screen is
+// not woken every second, so most of a practice session was never counted.
+// Kept in mello-timer, so a browser that drops the page does not drop the time.
+const TIMER_KEY = 'mello-timer';
+// A run nobody came back to for this long was forgotten, not practiced.
+const TIMER_STALE = 4 * 3600;
+let timerBanked = 0;      // seconds from the runs before this one
+let timerStartedAt = null; // ms, or null while paused
+
+function timerTotal(now) {
+  return Math.floor(timerBanked + (timerStartedAt === null ? 0 : Math.max(0, now - timerStartedAt) / 1000));
+}
+
+// What a saved timer comes back as. Pure, so
+// scripts/check-practice.js can ask it.
+function timerRestore(saved, now) {
+  let kept;
+  try { kept = JSON.parse(saved); } catch (e) { return null; }
+  if (!kept || !(kept.banked >= 0)) return null;
+  const age = kept.startedAt === null ? 0 : (now - kept.startedAt) / 1000;
+  if (!(age >= 0 && age <= TIMER_STALE)) return kept.banked > 0 ? { banked: kept.banked, startedAt: null } : null;
+  if (kept.startedAt === null && kept.banked === 0) return null;
+  return { banked: kept.banked, startedAt: kept.startedAt };
+}
+
+function timerKeep() {
+  if (timerStartedAt === null && timerBanked === 0) localStorage.removeItem(TIMER_KEY);
+  else localStorage.setItem(TIMER_KEY, JSON.stringify({ banked: timerBanked, startedAt: timerStartedAt }));
+}
+
+function timerShow() {
+  const display = document.getElementById('timerDisplay');
+  timerSeconds = timerTotal(Date.now());
+  display.textContent = formatTime(timerSeconds);
+  display.classList.toggle('running', timerRunning);
+}
+
+function timerButton() {
+  setButton(document.getElementById('timerBtn'), timerRunning ? 'pause' : 'play',
+    timerRunning ? t('Pause') : timerBanked > 0 ? t('Resume') : t('Start'));
+}
+
+function timerRun(on) {
+  timerRunning = on;
+  clearInterval(timerInterval);
+  // Only draws. A tick that comes late or not at all loses nothing.
+  if (on) timerInterval = setInterval(timerShow, 250);
+  timerButton();
+  timerShow();
+}
+
+function loadTimer() {
+  const saved = localStorage.getItem(TIMER_KEY);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && timerRunning) timerShow(); });
+  if (!saved) return;
+  const kept = timerRestore(saved, Date.now());
+  if (!kept) { console.info('[TIMER] nothing to pick up from ' + saved); localStorage.removeItem(TIMER_KEY); return; }
+  timerBanked = kept.banked;
+  timerStartedAt = kept.startedAt;
+  console.info(`[TIMER] picked up at ${timerTotal(Date.now())} s, ${kept.startedAt === null ? 'paused' : 'running'}`);
+  timerKeep();
+  timerRun(kept.startedAt !== null);
+}
+
+function toggleTimer() {
+  if (timerRunning) {
+    timerBanked += Math.max(0, Date.now() - timerStartedAt) / 1000;
+    timerStartedAt = null;
+  } else {
+    timerStartedAt = Date.now();
+  }
+  timerKeep();
+  timerRun(!timerRunning);
+  document.getElementById('timerNotice').hidden = true;
+  console.info(`[TIMER] ${timerRunning ? 'started' : 'paused'} at ${timerSeconds} s`);
+}
+
+function resetTimer() {
+  timerBanked = 0;
+  timerStartedAt = null;
+  timerKeep();
+  timerRun(false);
+  document.getElementById('timerNotice').hidden = true;
+}
+
+// mm:ss, and h:mm:ss past an hour, the iOS formatDuration.
 function formatTime(s) {
-  const m = Math.floor(s / 60);
-  const sec = s % 60;
-  return String(m).padStart(2, '0') + ':' + String(sec).padStart(2, '0');
+  const two = n => String(n).padStart(2, '0');
+  const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60);
+  return h > 0 ? h + ':' + two(m) + ':' + two(s % 60) : two(m) + ':' + two(s % 60);
 }
 
 function saveSession() {
-  if (timerSeconds < 10) return;
+  if (timerRunning) timerShow();
+  const seconds = timerSeconds;
+  if (seconds < 10) {
+    // Said, not swallowed (#113): a button that does nothing looks broken.
+    const notice = document.getElementById('timerNotice');
+    notice.textContent = t('Sessions under %lld seconds are not logged', 10);
+    notice.hidden = false;
+    console.info(`[TIMER] ${seconds} s is too short to log`);
+    return;
+  }
   const log = JSON.parse(localStorage.getItem('mello-practice-log') || '[]');
-  log.unshift({
-    date: new Date().toLocaleDateString(),
-    seconds: timerSeconds,
-  });
+  // `date` is what the row shows and what every older entry has. `at` is the
+  // moment, which the last seven days are counted from.
+  log.unshift({ date: new Date().toLocaleDateString(), at: Date.now(), seconds });
   if (log.length > 50) log.pop();
   localStorage.setItem('mello-practice-log', JSON.stringify(log));
+  console.info(`[TIMER] logged ${seconds} s, ${log.length} sessions kept`);
   loadPracticeLog();
   resetTimer();
+}
+
+// The last seven days, to the second. Entries from before #113 carry no moment
+// and are left out.
+function recentPractice(log, now) {
+  return log.reduce((sum, e) => sum + (e.at > now - 7 * 86400000 && e.at <= now ? e.seconds : 0), 0);
 }
 
 function loadPracticeLog() {
   const log = JSON.parse(localStorage.getItem('mello-practice-log') || '[]');
   const container = document.getElementById('practiceLog');
+  askClearLog(false);
+  document.getElementById('logClear').hidden = log.length === 0;
   if (log.length === 0) {
     container.innerHTML = '<p style="font-size:0.8125rem;color:var(--text-dim);"></p>';
     container.firstChild.textContent = t('No sessions logged yet.');
@@ -12651,10 +12969,11 @@ function loadPracticeLog() {
   }
 
   const total = log.reduce((s, e) => s + e.seconds, 0);
+  const recent = recentPractice(log, Date.now());
   container.innerHTML = `
     <div style="text-align:center;margin-bottom:10px;">
       <span style="font-size:0.8125rem;color:var(--text-dim);">
-        ${t('%lld sessions, %@ total', log.length, formatTime(total))}
+        ${t('%lld sessions, %@ total', log.length, formatTime(total))}${recent > 0 ? '<br><b class="log-week">' + t('Last 7 days: %@', formatTime(recent)) + '</b>' : ''}
       </span>
     </div>
     ${log.map(e => `
@@ -12666,8 +12985,15 @@ function loadPracticeLog() {
   `;
 }
 
+// Asked first, in the page (#113). One tap used to wipe every session.
+function askClearLog(asking) {
+  document.getElementById('logClear').hidden = asking;
+  document.getElementById('logClearAsk').hidden = !asking;
+}
+
 function clearLog() {
   localStorage.removeItem('mello-practice-log');
+  console.info('[TIMER] log cleared');
   loadPracticeLog();
 }
 
