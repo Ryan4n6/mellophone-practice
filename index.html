@@ -143,6 +143,9 @@
 }
 
 * { margin: 0; padding: 0; box-sizing: border-box; }
+/* A button does not take the page's font by itself: every one was in Arial,
+   whose flat sign is so wide that Mi♭4 read as three words (#116). */
+button, input, select { font-family: inherit; }
 
 /* Text follows the reader's text size (#68): every font size is in rem, so
    the browser's own setting moves all of it. On an iPhone, Safari only
@@ -1707,7 +1710,7 @@ body.arcade .scale-item { padding: 12px 14px; }
         </div>
         <div class="btn-row">
           <button class="btn btn-primary" id="chartPlay" onclick="playPart()">&#x25B6; Play</button>
-          <button class="btn btn-secondary" onclick="stopPart()">&#x23F9; Stop</button>
+          <button class="btn btn-secondary" onclick="stopPart()"><svg class="ic" aria-hidden="true"><use href="#ic-stop"/></svg> Stop</button>
         </div>
       </div>
     </div>
