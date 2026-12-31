@@ -3,11 +3,15 @@ import SwiftUI
 struct DrillView: View {
     @EnvironmentObject private var prefs: Preferences
     @StateObject private var model = DrillModel()
+    @ObservedObject private var record = GameRecord.shared
+    @State private var game: NoteGame?
     /// Room for "Sol♯4" at the default size, growing with the text.
     @ScaledMetric(relativeTo: .footnote) private var answerWidth: CGFloat = 50
 
     var body: some View {
         PageScaffold(title: "Note Recognition Drill", subtitle: "See a note, name it") {
+            GamesCard(record: record) { game = $0 }
+
             VStack(spacing: 16) {
                 // The question first (#115). It was under the switches and the
                 // score, half way down the screen.
@@ -48,12 +52,30 @@ struct DrillView: View {
             }
             .buttonStyle(.plain)
         }
-        .onAppear { model.bind(prefs) }
+        .onAppear {
+            model.bind(prefs)
+            #if DEBUG
+            // -startTab drill -openGame blitz, once per launch.
+            if !Self.didAutoOpen, let name = UserDefaults.standard.string(forKey: "openGame") {
+                Self.didAutoOpen = true
+                game = NoteGame(rawValue: name)
+            }
+            #endif
+        }
+        .fullScreenCover(item: $game) { game in
+            GameView(kind: game, tone: model.tone, record: record)
+                .environmentObject(prefs)
+                .preferredColorScheme(.dark)
+        }
         .onChange(of: prefs.instrument) { _, _ in model.answersChanged() }
         // The answers are the practice range, so a range moved on the Trainer
         // could leave a question here with no right answer to tap (#115).
         .onChange(of: prefs.range.map(\.name)) { _, _ in model.answersChanged() }
     }
+
+    #if DEBUG
+    private static var didAutoOpen = false
+    #endif
 
     private var options: some View {
         VStack(spacing: 8) {
@@ -169,7 +191,8 @@ final class DrillModel: ObservableObject {
     @Published var includeFlats = true { didSet { nextQuestion() } }
     @Published var playAudio = true
 
-    private let tone = TonePlayer()
+    /// Lent to the games on this tab (#117).
+    let tone = TonePlayer()
     private weak var prefs: Preferences?
     private var pendingAdvance: DispatchWorkItem?
 

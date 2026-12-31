@@ -1218,6 +1218,32 @@ header of a chart and in the header of the note check and tuner.
 **Not verified:** on a phone. Looked at in the simulator only, and the menu
 itself cannot be opened from a script.
 
+## Two games on the Drill tab (#117)
+
+Valve Blitz (press the valves for the note, then Blow) and Name It (tap one of
+four names), sixty seconds each. The website's `?play` preview (#95) is the
+specification: stars at 8, 18 and 30. `Model/NoteGame.swift` is the rules and
+the scores, `Views/GameView.swift` the screen.
+
+- **They open from a card on the Drill tab**, not a tab of their own: a sixth
+  tab becomes a "More" list.
+- **The clock starts on the first tap**, not when the screen opens. The website
+  starts at once.
+- **A round that does not reach its end is not kept**: closing it, changing the
+  horn, or leaving the app.
+- **Buttons act when the finger lands** (`onTouchDown`), because a `Button`
+  waits for the lift. It hangs on a `@GestureState`, which the system puts back
+  when a touch is cancelled; a flag cleared in `onEnded` would leave a valve
+  dead.
+- **The games borrow the drill's `TonePlayer`.** A player node stays on the
+  shared engine for good, so a new one a round would pile up.
+- The streak counts the student's own calendar days, and a round with nothing
+  right is not a day.
+- Not here yet: Scale Run, levels, daily goals and horn colors (#97).
+
+Debug: `-startTab drill -openGame blitz` (or `name`), and `-gameScore 21` for the
+result screen. Checked by `NoteGameTests`.
+
 ## A chart sounds like the horn (#24)
 
 Until October 2026 every sound in the app was the literal frequency of the

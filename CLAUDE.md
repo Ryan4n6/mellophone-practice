@@ -29,7 +29,7 @@ The data tables in `index.html` (`NOTES`, `SCALES`) are the source of truth for 
 
 **Range:** F#3 to C6 is the treble horns' span and what is expected of a drum corps lead player. The practice range defaults to C4 to G5, which is where a high school player lives. The tuba's span is E1 to F4 and its working range Bb1 to F3, the bass clef euphonium's E2 to Bb4 and Bb2 to F4: the mellophone's range moved to the same place in each horn's series (#72). Every span is `Instrument.span` / `INSTRUMENTS[k].span`, and a saved range a newly chosen horn does not play resets to its working range (`[RANGE]`).
 
-**Play is a preview behind `?play` (#95):** games, goals and a streak on top of the tools (Scale Run by microphone, Valve Blitz, Name It; stars, a level, three goals a day, a key of the day, horn colours that unlock). It exists only in a browser that opened the page with `?play` (kept in `mello-arcade`; `?play=off` forgets it), and `arcadeInit` does nothing otherwise, so the page a visitor gets is unchanged. Everything is the `arcade*` functions and `.pg-*` styles; progress is `mello-arcade-save`. Rules: it decides nothing about music (notes, fingerings and sounding pitch come from `NOTES`, `SCALES`, `fingeringFor`, `soundingFrequency`); the microphone is the tuner's `listenStart`, on only while a Scale Run is being played, and every way out of a game goes through `arcadeLeave` or `arcadeFinish`, which switch it off; a screen is a number, a big button and at most one short line. Its words are English and are NOT in `STRINGS` on purpose (the panel is built by script so `check-language.js` never reads them): translate them when it stops being a preview, and that is also when the tabs get folded for everyone and the iOS app gets a say. Headless Chrome's fake microphone is silent on this Mac; to test a Scale Run by ear, hand the page a recording as its stream (a `MediaStreamDestination` returned from a replaced `getUserMedia`).
+**Play is a preview behind `?play` (#95):** games, goals and a streak on top of the tools (Scale Run by microphone, Valve Blitz, Name It; stars, a level, three goals a day, a key of the day, horn colours that unlock). It exists only in a browser that opened the page with `?play` (kept in `mello-arcade`; `?play=off` forgets it), and `arcadeInit` does nothing otherwise, so the page a visitor gets is unchanged. Everything is the `arcade*` functions and `.pg-*` styles; progress is `mello-arcade-save`. Rules: it decides nothing about music (notes, fingerings and sounding pitch come from `NOTES`, `SCALES`, `fingeringFor`, `soundingFrequency`); the microphone is the tuner's `listenStart`, on only while a Scale Run is being played, and every way out of a game goes through `arcadeLeave` or `arcadeFinish`, which switch it off; a screen is a number, a big button and at most one short line. Its words are English and are NOT in `STRINGS` on purpose (the panel is built by script so `check-language.js` never reads them): translate them when it stops being a preview, and that is also when the tabs get folded for everyone. The iOS app has Valve Blitz and Name It since #117, translated in its catalog. Headless Chrome's fake microphone is silent on this Mac; to test a Scale Run by ear, hand the page a recording as its stream (a `MediaStreamDestination` returned from a replaced `getUserMedia`).
 
 ## Commands
 
@@ -396,13 +396,19 @@ are taken and a sixth becomes a "More" list.
   euphonium and bass clef charts, #72, #73; 2026-12-23), 2.3 build 10
   (D.S. and D.C., #48; Spanish and French, #67; text size, #66; #70;
   2026-10-28), 2.2 build 8 (hand claps, #55, 2026-10-26), 2.1 build 7
-  (#51) and 2.0 build 4 (#7, 2026-10-24). 2.6 is being filled on `feat/ios-2.6`; build 15 is its latest. Each next
+  (#51) and 2.0 build 4 (#7, 2026-10-24). 2.6 is being filled on `feat/ios-2.6`; build 16 is its latest. Each next
   version goes through the same steps. The submit steps and what went wrong on the way are in
   `ios/README.md` under "Submitting to the App Store". The App Store
   screenshots show the sample chart; remake them with `store-shots.sh`,
   `compose-store-shots.py` (the headlines) and `upload-store-shots.py` if the
   chart or the note check screen changes. A released version's screenshots
   are locked, so new ones ride a new version.
+- **Valve Blitz and Name It are on the Drill tab** (#117, `Model/NoteGame.swift`,
+  `Views/GameView.swift`): the `?play` preview's two games that need no
+  microphone, with its star scores. The clock starts on the first tap, a round
+  left early is not kept, and the games borrow the drill's `TonePlayer`.
+  Scores and streak are `mello-games`. Levels, goals and horn colors wait for
+  Scale Run (#97). Logs `[PLAY]`.
 - **The launch screen is `UILaunchScreen` in `Mellophone/Info.plist`** (#116), the app's own background. The generated one is empty, which iOS draws white.
 - **The screen is held on through `ScreenAwake` only** (#111), while a chart or
   the note check is open or a scale plays, never for the metronome. Do not
