@@ -290,8 +290,15 @@ locales, because the listing said a photo is not read and named four horns;
 the review notes gained "NEW IN 2.4: A PHOTO OF THE PAGE". The screenshots
 were not retaken and none shows a photo or a tuba (#101).
 
+**2.6 (build 14)** carries the twelve keys and the chromatic lines (#93), loop and
+tap and hold on a scale's notes (#110), sharps drawn as sharps (#90), a screen that
+stays on while a chart is open (#111) and the rating
+box (#101, `ReviewPrompt`). Apple shows that box at most three times a year, never
+says whether it did, and shows nothing at all in a TestFlight build, so "it did not
+come up" on a phone is not a bug report until the store build is out.
+
 **2.5 (build 13) is the store screenshots and a share card** (#101).
-Submitted on 2026-12-23 (submission `66104bf8`), release on approval.
+Submitted on 2026-12-23 (submission `66104bf8`), released the same day at 21:30Z.
 Screenshots of a released version are locked, so new ones need a new version
 and a new version needs a build. Six portrait shots with a headline each, in
 English, Spanish and French, replaced a set that led with one sideways screen
@@ -642,6 +649,20 @@ overwriting would chop it off mid-decay. The buffer is scaled back if the sum
 pushes past full scale; clipping a scale run is far more audible than it being
 slightly quieter.
 
+**Looped, the run is padded to a whole interval per note** (#110). A run ends when
+its last note does, a tenth of a note before the next would start, so looped as it
+was every time round would come in early. `ScalePlayer.padded` adds the silence and
+the buffer is scheduled with `.loops`; the highlight is the same clock, modulo the
+note count. Each run has a number, because a stopped run's buffer calls back on the
+main queue after the next one may have started.
+
+**Twenty-three lines since #93**, in three parts (`ScaleGroup`). The detail still
+opens under the row, and a tap scrolls the row to the top, because the detail that
+closes above it is taller than a phone. A tap on a note sounds it at the scale's own
+(written) pitch; a hold opens the note check, which listens for what the horn
+SOUNDS, as it does everywhere. A lip slur's notes can only be tapped: the check
+shows the chart's valves and the slur holds others.
+
 ## Charts play a few bars at a time
 
 A student can bring in the PDF of their own part (Scales tab, "Your Charts"),
@@ -931,8 +952,19 @@ that folder shipped with the app.
 **Not verified by listening on a phone yet.** Everything above is tests plus the
 simulator, which shows the highlight following and logs what was scheduled, and
 cannot tell you how it sounds on a speaker or what happens when the screen
-locks mid-part. `PartPlayer` has no stall watchdog like the metronome's. It
-stops itself on a route change and that is all.
+locks mid-part.
+
+**The screen stays on, and a stall is repaired** (#111). `ScreenAwake` holds the
+screen while a chart or the note check is open and while a scale plays, because a
+phone locks 30 seconds after the last touch and a horn takes both hands. A hold runs
+out after 20 minutes with nothing happening; a playing chart renews it every bar. The
+metronome does not hold it: that one is made for a pocket. For a phone locked by hand,
+`PartPlayer.hasStalled` watches the only honest signal, the player's own clock, and
+after a second of it standing still rebuilds the graph the way the metronome does and
+goes on from the start of the bars it stopped in. Three rebuilds with no progress
+stops the part. A test pauses the engine under a run to prove the repair; what a
+locked phone really does to a part has not been seen. Logs `[AWAKE]` and
+`[PART] STALLED`.
 
 Debug launch arguments, in the pattern of `-startScale`:
 

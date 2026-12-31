@@ -202,16 +202,10 @@ enum Fingering {
         0: "Open", 1: "2", 2: "1", 3: "1+2", 4: "2+3", 5: "1+3", 6: "1+2+3"
     ]
 
-    private static let pitchClasses = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"]
-    private static let enharmonic = ["Db": "C#", "D#": "Eb", "Gb": "F#", "G#": "Ab", "A#": "Bb"]
-
-    static func semitoneValue(of name: String) -> Int? {
-        guard let match = name.firstMatch(of: /^([A-G][b#]?)(\d)$/) else { return nil }
-        var pitchClass = String(match.1)
-        pitchClass = enharmonic[pitchClass] ?? pitchClass
-        guard let index = pitchClasses.firstIndex(of: pitchClass), let octave = Int(match.2) else { return nil }
-        return index + 12 * (octave + 1)
-    }
+    /// Arithmetic on the letter, not a list of the spellings the table has:
+    /// the list knew five sharps and flats, so a chart's E#, B#, Cb or Fb had
+    /// no fingering at all (#90).
+    static func semitoneValue(of name: String) -> Int? { Note.midiNumber(name) }
 
     /// The fingering, or nil when three valves cannot reach the note from any
     /// partial. Nil is a real answer: written F3 has no mellophone fingering.
@@ -298,6 +292,51 @@ extension Scale {
         guard let value = Fingering.semitoneValue(of: written + "4") else { return nil }
         let concert = ((value + instrument.scaleShift.semitones - instrument.transpositionSemitones) % 12 + 12) % 12
         return flatSpellings[concert]
+    }
+
+    /// The names a major key gives its seven notes (#92): G# in A major and
+    /// not Ab, E# in F# major, Cb in Gb major. Keyed by pitch class. Nil for a
+    /// tonic whose scale would need a double sharp or flat.
+    static func keySpelling(_ tonic: String) -> [Int: (letter: String, bend: Int)]? {
+        let letters = ["C", "D", "E", "F", "G", "A", "B"], naturals = [0, 2, 4, 5, 7, 9, 11]
+        guard let match = tonic.firstMatch(of: /^([A-G])([b#]?)$/),
+              let first = letters.firstIndex(of: String(match.1)) else { return nil }
+        let root = naturals[first] + (match.2 == "#" ? 1 : match.2 == "b" ? -1 : 0)
+        var names: [Int: (letter: String, bend: Int)] = [:]
+        for degree in 0..<7 {
+            let letter = (first + degree) % 7
+            let pitch = ((root + naturals[degree]) % 12 + 12) % 12
+            var bend = pitch - naturals[letter]
+            if bend > 6 { bend -= 12 }
+            if bend < -6 { bend += 12 }
+            guard abs(bend) <= 1 else { return nil }
+            names[pitch] = (letters[letter], bend)
+        }
+        return names
+    }
+
+    /// What this scale's notes are CALLED on `instrument`'s page, one for each
+    /// of `notes(on:)` (#92, #93).
+    ///
+    /// The table stores the names that have a row and survive a move to a bass
+    /// horn's page, so written A major is stored with Ab where the student's
+    /// page has a G#. A key is spelled in its key here, for the horn's own
+    /// page: a tuba's copy of written F# major is concert E and is spelled in
+    /// E. Names only. The sound and the fingering are the stored note's.
+    /// The twin of `scaleNoteNames` in `index.html`.
+    func shownNames(on instrument: Instrument) -> [String] {
+        let notes = notes(on: instrument)
+        guard let match = name.firstMatch(of: /^Concert (\S+) \(Written (\S+)\)$/),
+              let written = Fingering.semitoneValue(of: String(match.2) + "4") else { return notes.map(\.name) }
+        let shift = instrument.scaleShift.semitones
+        let tonic = shift == 0 ? String(match.2) : Self.flatSpellings[((written + shift) % 12 + 12) % 12]
+        guard let spelling = Self.keySpelling(tonic) else { return notes.map(\.name) }
+        return notes.map { note in
+            guard let value = Fingering.semitoneValue(of: note.name), let spelled = spelling[value % 12] else { return note.name }
+            // The octave number belongs to the letter: the B under C4 is Cb4.
+            let octave = (value - spelled.bend) / 12 - 1
+            return spelled.letter + (spelled.bend == 1 ? "#" : spelled.bend == -1 ? "b" : "") + String(octave)
+        }
     }
 
     /// The notes of this exercise as `instrument` reads them. The stored names

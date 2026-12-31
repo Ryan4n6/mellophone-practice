@@ -44,6 +44,10 @@ struct PartView: View {
         }
         .task { await load() }
         .onDisappear { player.stop() }
+        .keepsScreenAwake("chart", renewedBy: player.currentMeasure)
+        // A run played to its end is one of the good moments the rating box
+        // waits for (#101). Counted here, asked for once the chart is closed.
+        .onChange(of: player.finishedRuns) { _, _ in ReviewPrompt.shared.good("chart") }
         // What is playing was rendered at the old horn's pitch (#36). Stop,
         // and the next Play is for the new one. The same rule as changing
         // the line.
@@ -242,10 +246,9 @@ struct PartView: View {
     private var nowPlaying: some View {
         let entry = model.entry(inSlot: player.currentSlot)
         let event = entry?.event
-        // The staff draws the app's row for the pitch, but the row the PAGE
-        // spelled is used when there is one, so a written sharp is drawn as a
-        // sharp and not as the flat the table files it under.
-        let drawn = event.flatMap { Note.named($0.writtenName) ?? $0.note }
+        // Drawn the way the PAGE spells it, so a written G# is on the G line
+        // with a sharp and not the Ab the table files it under (#90).
+        let drawn = event.flatMap { Note.spelled($0.writtenName) ?? $0.note }
         let name = event.map { $0.shownName(prefs.noteNaming) } ?? " "
         let fingering = event.flatMap { $0.isRest || !model.readsClef(prefs.instrument) ? nil : Fingering.value(for: $0.writtenName, on: prefs.instrument) }
             .map(Fingering.shown)
@@ -683,7 +686,7 @@ struct PartView: View {
         checking = NoteCheckTarget(
             id: entry.id,
             check: NoteCheck(writtenName: name, writtenFrequency: frequency, instrument: prefs.instrument),
-            drawn: Note.named(name) ?? entry.event.note,
+            drawn: Note.spelled(name) ?? entry.event.note,
             fingering: Fingering.value(for: name, on: prefs.instrument))
     }
 

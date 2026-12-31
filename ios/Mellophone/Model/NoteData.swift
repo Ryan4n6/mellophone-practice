@@ -100,35 +100,126 @@ extension Scale {
             shownName: nil,
             detail: String(localized: "The first scale every band learns. If you get only one solid before the season starts, make it this one."),
             heldFingering: nil,
-            noteNames: ["F4", "G4", "A4", "Bb4", "C5", "D5", "E5", "F5"]
-        ),
-        Scale(
-            name: "Concert Eb (Written Bb)",
-            shownName: nil,
-            detail: String(localized: "The other one you get asked for constantly. Warm up with it until the fingerings stop needing thought."),
-            heldFingering: nil,
-            noteNames: ["Bb3", "C4", "D4", "Eb4", "F4", "G4", "A4", "Bb4"]
+            noteNames: ["F4", "G4", "A4", "Bb4", "C5", "D5", "E5", "F5", "E5", "D5", "C5", "Bb4", "A4", "G4", "F4", "F4", "A4", "C5", "F5", "C5", "A4", "F4"]
         ),
         Scale(
             name: "Concert F (Written C)",
             shownName: nil,
             detail: String(localized: "No sharps or flats in your part, so you can listen to your sound instead of thinking about your fingers."),
             heldFingering: nil,
-            noteNames: ["C4", "D4", "E4", "F4", "G4", "A4", "B4", "C5"]
+            noteNames: ["C4", "D4", "E4", "F4", "G4", "A4", "B4", "C5", "B4", "A4", "G4", "F4", "E4", "D4", "C4", "C4", "E4", "G4", "C5", "G4", "E4", "C4"]
+        ),
+        Scale(
+            name: "Concert C (Written G)",
+            shownName: nil,
+            detail: String(localized: "One sharp. It starts down low, so keep the air moving and the bottom notes full."),
+            heldFingering: nil,
+            noteNames: ["G3", "A3", "B3", "C4", "D4", "E4", "F#4", "G4", "F#4", "E4", "D4", "C4", "B3", "A3", "G3", "G3", "B3", "D4", "G4", "D4", "B3", "G3"]
+        ),
+        Scale(
+            name: "Concert G (Written D)",
+            shownName: nil,
+            detail: String(localized: "Two sharps. It sits in the middle of your horn, where your sound is best, so listen to it."),
+            heldFingering: nil,
+            noteNames: ["D4", "E4", "F#4", "G4", "A4", "B4", "C#5", "D5", "C#5", "B4", "A4", "G4", "F#4", "E4", "D4", "D4", "F#4", "A4", "D5", "A4", "F#4", "D4"]
+        ),
+        Scale(
+            name: "Concert D (Written A)",
+            shownName: nil,
+            detail: String(localized: "Three sharps. This is where the fingerings stop being the easy ones, so take it slowly at first."),
+            heldFingering: nil,
+            noteNames: ["A3", "B3", "C#4", "D4", "E4", "F#4", "Ab4", "A4", "Ab4", "F#4", "E4", "D4", "C#4", "B3", "A3", "A3", "C#4", "E4", "A4", "E4", "C#4", "A3"]
+        ),
+        Scale(
+            name: "Concert A (Written E)",
+            shownName: nil,
+            detail: String(localized: "Four sharps. The top half is where people guess. Play it slowly enough that you never have to."),
+            heldFingering: nil,
+            noteNames: ["E4", "F#4", "Ab4", "A4", "B4", "C#5", "Eb5", "E5", "Eb5", "C#5", "B4", "A4", "Ab4", "F#4", "E4", "E4", "Ab4", "B4", "E5", "B4", "Ab4", "E4"]
+        ),
+        Scale(
+            name: "Concert E (Written B)",
+            shownName: nil,
+            detail: String(localized: "Five sharps, so nearly every note is one. Slow and right beats fast and wrong."),
+            heldFingering: nil,
+            noteNames: ["B3", "C#4", "Eb4", "E4", "F#4", "Ab4", "Bb4", "B4", "Bb4", "Ab4", "F#4", "E4", "Eb4", "C#4", "B3", "B3", "Eb4", "F#4", "B4", "F#4", "Eb4", "B3"]
+        ),
+        Scale(
+            name: "Concert B (Written F#)",
+            shownName: nil,
+            detail: String(localized: "Six sharps. Band books print it twice, once with sharps and once with flats: the same notes, the same fingers, two names."),
+            heldFingering: nil,
+            noteNames: ["F#3", "Ab3", "Bb3", "B3", "C#4", "Eb4", "F4", "F#4", "F4", "Eb4", "C#4", "B3", "Bb3", "Ab3", "F#3", "F#3", "Bb3", "C#4", "F#4", "C#4", "Bb3", "F#3"]
+        ),
+        Scale(
+            name: "Concert Gb (Written Db)",
+            shownName: nil,
+            detail: String(localized: "Five flats. Only two notes in it are plain, so read the key signature before you start."),
+            heldFingering: nil,
+            noteNames: ["C#4", "Eb4", "F4", "F#4", "Ab4", "Bb4", "C5", "C#5", "C5", "Bb4", "Ab4", "F#4", "F4", "Eb4", "C#4", "C#4", "F4", "Ab4", "C#5", "Ab4", "F4", "C#4"]
+        ),
+        Scale(
+            name: "Concert Db (Written Ab)",
+            shownName: nil,
+            detail: String(localized: "Four flats, and it starts low. Take a real breath and keep the bottom notes from going fuzzy."),
+            heldFingering: nil,
+            noteNames: ["Ab3", "Bb3", "C4", "C#4", "Eb4", "F4", "G4", "Ab4", "G4", "F4", "Eb4", "C#4", "C4", "Bb3", "Ab3", "Ab3", "C4", "Eb4", "Ab4", "Eb4", "C4", "Ab3"]
         ),
         Scale(
             name: "Concert Ab (Written Eb)",
             shownName: nil,
             detail: String(localized: "Marching shows live in the flat keys and this is the one that catches people out. Know it cold."),
             heldFingering: nil,
-            noteNames: ["Eb4", "F4", "G4", "Ab4", "Bb4", "C5", "D5", "Eb5"]
+            noteNames: ["Eb4", "F4", "G4", "Ab4", "Bb4", "C5", "D5", "Eb5", "D5", "C5", "Bb4", "Ab4", "G4", "F4", "Eb4", "Eb4", "G4", "Bb4", "Eb5", "Bb4", "G4", "Eb4"]
+        ),
+        Scale(
+            name: "Concert Eb (Written Bb)",
+            shownName: nil,
+            detail: String(localized: "The other one you get asked for constantly. Warm up with it until the fingerings stop needing thought."),
+            heldFingering: nil,
+            noteNames: ["Bb3", "C4", "D4", "Eb4", "F4", "G4", "A4", "Bb4", "A4", "G4", "F4", "Eb4", "D4", "C4", "Bb3", "Bb3", "D4", "F4", "Bb4", "F4", "D4", "Bb3"]
         ),
         Scale(
             name: "Chromatic (1 octave)",
             shownName: String(localized: "Chromatic (1 octave)"),
             detail: String(localized: "Every note in order, no skipping. The fastest way to nail down a fingering you keep missing."),
             heldFingering: nil,
-            noteNames: ["C4", "C#4", "D4", "Eb4", "E4", "F4", "F#4", "G4", "Ab4", "A4", "Bb4", "B4", "C5"]
+            noteNames: ["C4", "C#4", "D4", "Eb4", "E4", "F4", "F#4", "G4", "Ab4", "A4", "Bb4", "B4", "C5", "B4", "Bb4", "A4", "Ab4", "G4", "F#4", "F4", "E4", "Eb4", "D4", "C#4", "C4"]
+        ),
+        Scale(
+            name: "Chromatic (1 octave, higher)",
+            shownName: String(localized: "Chromatic (1 octave, higher)"),
+            detail: String(localized: "The same climb started a fourth higher, so the top of it is the part of your horn that takes real air."),
+            heldFingering: nil,
+            noteNames: ["F4", "F#4", "G4", "Ab4", "A4", "Bb4", "B4", "C5", "C#5", "D5", "Eb5", "E5", "F5", "E5", "Eb5", "D5", "C#5", "C5", "B4", "Bb4", "A4", "Ab4", "G4", "F#4", "F4"]
+        ),
+        Scale(
+            name: "Chromatic Exercise 1",
+            shownName: String(localized: "Chromatic Exercise 1"),
+            detail: String(localized: "A short climb by half steps and back down. Loop it until every finger change is as even as the one before it."),
+            heldFingering: nil,
+            noteNames: ["F4", "F#4", "G4", "Ab4", "A4", "Bb4", "B4", "C5", "C#5", "C5", "B4", "Bb4", "A4", "Ab4", "G4", "F#4"]
+        ),
+        Scale(
+            name: "Chromatic Exercise 2",
+            shownName: String(localized: "Chromatic Exercise 2"),
+            detail: String(localized: "A short climb by half steps and back down. Loop it until every finger change is as even as the one before it."),
+            heldFingering: nil,
+            noteNames: ["G3", "Ab3", "A3", "Bb3", "B3", "C4", "C#4", "D4", "Eb4", "D4", "C#4", "C4", "B3", "Bb3", "A3", "Ab3"]
+        ),
+        Scale(
+            name: "Chromatic Exercise 3",
+            shownName: String(localized: "Chromatic Exercise 3"),
+            detail: String(localized: "A short climb by half steps and back down. Loop it until every finger change is as even as the one before it."),
+            heldFingering: nil,
+            noteNames: ["A3", "Bb3", "B3", "C4", "C#4", "D4", "Eb4", "E4", "F4", "E4", "Eb4", "D4", "C#4", "C4", "B3", "Bb3"]
+        ),
+        Scale(
+            name: "Chromatic Exercise 4",
+            shownName: String(localized: "Chromatic Exercise 4"),
+            detail: String(localized: "A short climb by half steps and back down. Loop it until every finger change is as even as the one before it."),
+            heldFingering: nil,
+            noteNames: ["B3", "C4", "C#4", "D4", "Eb4", "E4", "F4", "F#4", "G4", "F#4", "F4", "E4", "Eb4", "D4", "C#4", "C4"]
         ),
         Scale(
             name: "Lip Slurs (Open)",

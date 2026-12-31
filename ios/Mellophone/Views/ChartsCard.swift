@@ -1,4 +1,5 @@
 import PhotosUI
+import StoreKit
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -11,6 +12,7 @@ import UniformTypeIdentifiers
 struct ChartsCard: View {
     @EnvironmentObject private var prefs: Preferences
     @EnvironmentObject private var metronome: Metronome
+    @Environment(\.requestReview) private var requestReview
     @StateObject private var library = ChartLibrary.withSample()
     @StateObject private var player = PartPlayer()
     @State private var isPicking = false
@@ -154,7 +156,7 @@ struct ChartsCard: View {
             }
             Button("Cancel", role: .cancel) { photos = [] }
         }
-        .fullScreenCover(item: $opened) { chart in
+        .fullScreenCover(item: $opened, onDismiss: { ReviewPrompt.shared.ask(requestReview, after: "chart") }) { chart in
             PartView(chart: chart, onUnreadable: { library.remove($0) }, player: player)
             .environmentObject(prefs)
             // A cover does not inherit these on every iOS this runs on. The

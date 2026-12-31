@@ -1339,6 +1339,7 @@ body.arcade .scale-item { padding: 12px 14px; }
       <div class="btn-row" style="margin-top:14px;">
         <button class="btn btn-primary" onclick="playScale()">&#x25b6; Play Scale</button>
         <button class="btn btn-secondary" onclick="stopScale()">&#x23f9; Stop</button>
+        <button class="btn btn-secondary" id="scaleLoop" aria-pressed="false" onclick="toggleScaleLoop()">Loop</button>
       </div>
       <div class="range-row" style="margin-top:10px;">
         <label>Speed</label>
@@ -7171,18 +7172,33 @@ function hornSVG(kind) {
 // reach six and no further, which is why written F3 has no mellophone fingering
 // at all and is not in the table.
 const VALVES_BY_SEMITONE = ["Open", "2", "1", "1+2", "2+3", "1+3", "1+2+3"];
-const PITCH_CLASSES = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
-const ENHARMONIC = { "Db": "C#", "D#": "Eb", "Gb": "F#", "G#": "Ab", "A#": "Bb" };
 // Flat spellings throughout, which is how brass players name these keys.
 const FLAT_SPELLINGS = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"];
 
+// Arithmetic on the letter, not a list of the spellings the table has: the list
+// knew five sharps and flats, so a chart's E#, B#, Cb or Fb had no fingering at
+// all (#90). The octave number belongs to the letter: Cb4 is B3.
 function semitoneValue(name) {
-  const m = /^([A-G][b#]?)(\d)$/.exec(name);
+  const m = /^([A-G])([b#]?)(\d)$/.exec(name);
   if (!m) return null;
-  const pitchClass = ENHARMONIC[m[1]] || m[1];
-  const i = PITCH_CLASSES.indexOf(pitchClass);
-  if (i < 0) return null;
-  return i + 12 * (parseInt(m[2], 10) + 1);
+  return [0, 2, 4, 5, 7, 9, 11]["CDEFGAB".indexOf(m[1])] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0) +
+    12 * (parseInt(m[3], 10) + 1);
+}
+
+// The note as the page SPELLS it, for drawing (#90). NOTES has no G#, D# or A#
+// in any octave, so a written G#4 was drawn as the Ab4 row it is filed under:
+// the right sound on the wrong line. A staff place is arithmetic, one step a
+// letter from C6 = 0, so a spelling with no row is worked out here and the
+// table stays as it is. Null for a pitch no horn here plays. The twin of
+// Note.spelled in Note.swift.
+function spelledNote(name) {
+  const row = NOTES.find(n => n.name === name);
+  if (row) return row;
+  const value = semitoneValue(name);
+  const sound = value === null ? null : NOTES.find(n => semitoneValue(n.name) === value);
+  if (!sound) return null;
+  const m = /^([A-G])([b#]?)(\d)$/.exec(name);
+  return { ...sound, name, accidental: m[2], staffPos: (42 - (parseInt(m[3], 10) * 7 + "CDEFGAB".indexOf(m[1]))) * 10 };
 }
 
 // The fingering is DERIVED from the instrument's own harmonic series, never
@@ -9876,7 +9892,7 @@ function renderCheck() {
   const line = document.getElementById('checkChoiceLine');
   line.hidden = checkTargets.length < 2;
   line.textContent = t('%@ on your %@ is written %@.', shownChoice(c) || t('This note'), inSentence, showNote(c.writtenName));
-  const drawn = NOTES.find(n => n.name === c.writtenName);
+  const drawn = spelledNote(c.writtenName);
   if (drawn) drawNoteOnStaff('checkStaff', drawn, 'c-');
   document.getElementById('checkNoteName').textContent = showNote(c.writtenName);
   const fingering = fingeringFor(c.writtenName, c.instrument);
@@ -12066,7 +12082,7 @@ function renderFollow(state) {
     document.getElementById('chartFingering').textContent = event && eventHasPitch(event) && reads ? (fingering ? showFingering(fingering) : '?') : ' ';
   }
   // The staff draws the page's spelling when the table has that row.
-  const drawn = event && eventHasPitch(event) ? (NOTES.find(n => n.name === event.writtenName) || event.note) : null;
+  const drawn = event && eventHasPitch(event) ? (spelledNote(event.writtenName) || event.note) : null;
   const staff = document.getElementById('partStaff');
   staff.classList.toggle('hide-note', !drawn);
   // In the part's own clef (#73): a tuba's Bb1 on a treble staff is off the drawing.
@@ -12273,6 +12289,9 @@ function playScale() {
   const notes = scaleNotesFor(scale);
   let i = 0;
   function playNext() {
+    // Round again with no gap: the exercises that say to loop them end on
+    // the note that leads into the first (#110).
+    if (i >= notes.length && scaleLoop && notes.length) i = 0;
     if (i >= notes.length) { scalePlayIndex = -1; return; }
     const note = notes[i];
     if (note) {
@@ -12294,6 +12313,22 @@ function stopScale() {
   scalePlayIndex = -1;
 }
 
+// Off until asked for, and kept. Read as a run reaches its end, so it can be
+// turned on or off while one plays (#110).
+let scaleLoop = false;
+function toggleScaleLoop() {
+  setScaleLoop(!scaleLoop);
+  localStorage.setItem('mello-scale-loop', scaleLoop ? '1' : '0');
+  console.info(`[SCALES] loop ${scaleLoop ? 'on' : 'off'}`);
+}
+function setScaleLoop(on) {
+  scaleLoop = on;
+  const button = document.getElementById('scaleLoop');
+  button.classList.toggle('btn-primary', on);
+  button.classList.toggle('btn-secondary', !on);
+  button.setAttribute('aria-pressed', String(on));
+}
+
 function saveScaleSpeed() {
   localStorage.setItem('mello-scale-speed', document.getElementById('scaleSpeed').value);
 }
@@ -12301,6 +12336,7 @@ function saveScaleSpeed() {
 // Written since the first version and never read back, so the speed reset on
 // every load (#56). Only a value the select offers is restored.
 function loadScaleSpeed() {
+  setScaleLoop(localStorage.getItem('mello-scale-loop') === '1');
   const saved = localStorage.getItem('mello-scale-speed');
   const select = document.getElementById('scaleSpeed');
   if (saved && [...select.options].some(o => o.value === saved)) select.value = saved;

@@ -17,11 +17,11 @@ const script = html.split('<script>')[1].split('</script>')[0].replace(/\ninit\(
 // `const` at the top level of a script does not attach to the context object,
 // so ask the script itself for the bindings under test.
 const exposed = '\n;({ NOTES, NATURAL_NOTES, SCALES, INSTRUMENTS, fingeringFor, concertKeyFor, scaleDisplayName, verifyFingerings, ' +
-  'instrumentNotes, instrumentSelectable, keepsRange, scaleNotesFor, transposedName, keySpelling, scaleNoteNames });';
+  'instrumentNotes, instrumentSelectable, keepsRange, scaleNotesFor, transposedName, keySpelling, scaleNoteNames, spelledNote });';
 const ctx = { console, localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} } };
 vm.createContext(ctx);
 const { NOTES, NATURAL_NOTES, SCALES, INSTRUMENTS, fingeringFor, concertKeyFor, scaleDisplayName, verifyFingerings,
-  instrumentNotes, instrumentSelectable, keepsRange, scaleNotesFor, transposedName, keySpelling, scaleNoteNames } = vm.runInContext(script + exposed, ctx);
+  instrumentNotes, instrumentSelectable, keepsRange, scaleNotesFor, transposedName, keySpelling, scaleNoteNames, spelledNote } = vm.runInContext(script + exposed, ctx);
 
 let failures = 0, checks = 0;
 function eq(actual, expected, what) {
@@ -260,6 +260,21 @@ group('the twelve major keys, as a band book prints them (#92)', () => {
     eq(scaleNoteNames(s, 'mellophone').join(), s.notes.join(), `${s.name} is shown as stored`);
   });
   eq(keySpelling('G#'), null, 'no key that needs a double sharp');
+});
+
+// The twin of ScaleSpellingTests.testASharpWithNoRowIsDrawnOnItsOwnLine.
+group('A note is drawn the way the page spells it (#90)', () => {
+  const row = n => NOTES.find(x => x.name === n);
+  [['G#4', 'G4', 'Ab4'], ['D#5', 'D5', 'Eb5'], ['A#3', 'A3', 'Bb3'], ['G#2', 'G2', 'Ab2'], ['E#4', 'E4', 'F4'],
+   ['B#3', 'B3', 'C4'], ['Cb5', 'C5', 'B4'], ['Fb4', 'F4', 'E4']].forEach(([name, line, sound]) => {
+    const note = spelledNote(name);
+    eq(note.staffPos, row(line).staffPos, `${name} sits where ${line} does`);
+    eq(note.accidental, name[1], `${name} carries its own accidental`);
+    eq(note.freq, row(sound).freq, `${name} sounds as ${sound}`);
+    Object.keys(INSTRUMENTS).forEach(k => eq(fingeringFor(name, k), fingeringFor(sound, k), `${name} on ${k} is fingered as ${sound}`));
+  });
+  NOTES.forEach(n => eq(spelledNote(n.name), n, `${n.name} is its own row`));
+  ['D1', 'C#7', 'H4', '', 'Open'].forEach(n => eq(spelledNote(n), null, `${n || 'a blank'} is not a note any horn here plays`));
 });
 
 console.log(`\n${checks - failures}/${checks} checks passed`);

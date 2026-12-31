@@ -208,7 +208,8 @@ final class TubaTests: XCTestCase {
         let scale = try XCTUnwrap(Scale.all.first { $0.name == "Concert Bb (Written F)" })
         XCTAssertEqual(scale.displayName(for: .tuba, naming: .letters), "Concert Eb")
         XCTAssertEqual(scale.displayName(for: .euphoniumBass, naming: .letters), "Concert Eb")
-        XCTAssertEqual(scale.notes(on: .tuba).map(\.name), ["Eb2", "F2", "G2", "Ab2", "Bb2", "C3", "D3", "Eb3"])
+        XCTAssertEqual(scale.notes(on: .tuba).map(\.name), ["Eb2", "F2", "G2", "Ab2", "Bb2", "C3", "D3", "Eb3", "D3", "C3", "Bb2",
+                                      "Ab2", "G2", "F2", "Eb2", "Eb2", "G2", "Bb2", "Eb3", "Bb2", "G2", "Eb2"])
         XCTAssertEqual(scale.displayName(for: .trumpet, naming: .letters), "Concert Eb (Written F)", "unchanged")
     }
 

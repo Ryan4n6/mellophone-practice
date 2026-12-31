@@ -58,6 +58,7 @@
 		4DF190B8C9FAE98A0C071B03 /* ScoreBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B24D842AFE8C77C1136BCAD /* ScoreBuilder.swift */; };
 		4E3841CD575384BE8DDD9675 /* MetronomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 287C56F7EA1B4EB8485B2ABF /* MetronomeView.swift */; };
 		4FF6F1629AC505E01CC8B4A7 /* MusicFontTable.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61C887FF9BBCE76278638BEF /* MusicFontTable.swift */; };
+		505C00A9870B43404A2B1417 /* ScaleSpellingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51D5B27F022CE4947DFD91A6 /* ScaleSpellingTests.swift */; };
 		506F63134A14D6F406CA3F42 /* repeats-picture.pdf in Resources */ = {isa = PBXBuildFile; fileRef = 3E1C6D92FCBF8796FD71D5BB /* repeats-picture.pdf */; };
 		54088FC5D6989BED8D4BDC76 /* LyreCardPDF.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A92345FE17FB67D4965006E /* LyreCardPDF.swift */; };
 		549000B51174F59FEEEF9FF2 /* FingeringChartTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30B130847D11DF3CA460BDCD /* FingeringChartTests.swift */; };
@@ -82,7 +83,9 @@
 		6E42BEB0D65D652075C26D1B /* PracticeTimer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C3CC257133C9FD9EC96E9D6 /* PracticeTimer.swift */; };
 		7215DABB82D962C9F16A2E11 /* TempoMarks.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5DB3E313B3451A94AAFC59D /* TempoMarks.swift */; };
 		7305A92C82023BD7C50C6355 /* StaffFitter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44662777192E18C50237EF9C /* StaffFitter.swift */; };
+		74C7007C84184E1A9BCE9DE7 /* ScreenAwake.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F6162738271ED03E9020DD9 /* ScreenAwake.swift */; };
 		76D267B6499F440776828F8F /* BrassGlyphTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB1BA57C3440733A2A416AD3 /* BrassGlyphTests.swift */; };
+		776DCF69A08C2EB6BFE76DE0 /* ReviewPrompt.swift in Sources */ = {isa = PBXBuildFile; fileRef = 43ACE4976B226F8C16D93485 /* ReviewPrompt.swift */; };
 		78EA01A935E3BC2136603BB7 /* repeats.pdf in Resources */ = {isa = PBXBuildFile; fileRef = 475A7CBFD2480A54B31673CB /* repeats.pdf */; };
 		79C3150B6AC77E8BD9DD15B1 /* ScalePlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B2E364826F02951407BD7A4 /* ScalePlayer.swift */; };
 		7BC4116FD32E2497FFCEFBD7 /* ScoreImportEndToEndTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 665F62FAB562FF3620452E61 /* ScoreImportEndToEndTests.swift */; };
@@ -201,6 +204,7 @@
 		41A302EA44E3B3AE8B731258 /* ToneSequence.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToneSequence.swift; sourceTree = "<group>"; };
 		422102F28CCCE051180820F5 /* MusicSymbol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MusicSymbol.swift; sourceTree = "<group>"; };
 		423684A04C519B68FCA356BA /* PicturePages.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PicturePages.swift; sourceTree = "<group>"; };
+		43ACE4976B226F8C16D93485 /* ReviewPrompt.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReviewPrompt.swift; sourceTree = "<group>"; };
 		44662777192E18C50237EF9C /* StaffFitter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StaffFitter.swift; sourceTree = "<group>"; };
 		451A136E4D7E0C34F9C0DD98 /* bass-clef-picture.pdf */ = {isa = PBXFileReference; lastKnownFileType = image.pdf; path = "bass-clef-picture.pdf"; sourceTree = "<group>"; };
 		4596D64DFF040E08CD7DEE50 /* LanguageTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LanguageTests.swift; sourceTree = "<group>"; };
@@ -211,6 +215,7 @@
 		4BCC2EA3F6985BBABE3729D2 /* PracticeLogTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PracticeLogTests.swift; sourceTree = "<group>"; };
 		4F0454FCA39B3CF77A7F8329 /* RasterSymbols.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RasterSymbols.swift; sourceTree = "<group>"; };
 		514635DE527240A573DCC3F3 /* SampleChartTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SampleChartTests.swift; sourceTree = "<group>"; };
+		51D5B27F022CE4947DFD91A6 /* ScaleSpellingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScaleSpellingTests.swift; sourceTree = "<group>"; };
 		52BA81F36CE6B1CE32682C01 /* card-turns.musicxml */ = {isa = PBXFileReference; path = "card-turns.musicxml"; sourceTree = "<group>"; };
 		566DACCC67FE59122A3F79C3 /* ScalesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScalesView.swift; sourceTree = "<group>"; };
 		5B696CA1334D990BE7FA7B7D /* jumps-dc.musicxml */ = {isa = PBXFileReference; path = "jumps-dc.musicxml"; sourceTree = "<group>"; };
@@ -251,6 +256,7 @@
 		8AB2DCAD23C4FD3CFEA4EE41 /* PitchListener.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PitchListener.swift; sourceTree = "<group>"; };
 		8D25CE77CAE0CAB66FDA9602 /* PartView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PartView.swift; sourceTree = "<group>"; };
 		8D3B99C4CC13BBF22B2B4824 /* NoteCheckView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NoteCheckView.swift; sourceTree = "<group>"; };
+		8F6162738271ED03E9020DD9 /* ScreenAwake.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenAwake.swift; sourceTree = "<group>"; };
 		90C7C8BD73CC5676653DF556 /* Pitch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Pitch.swift; sourceTree = "<group>"; };
 		95304765525A48C267FBA973 /* jumps-ds.musicxml */ = {isa = PBXFileReference; path = "jumps-ds.musicxml"; sourceTree = "<group>"; };
 		9724146DD84E98C6A0B252EA /* DrillView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DrillView.swift; sourceTree = "<group>"; };
@@ -391,6 +397,7 @@
 				514635DE527240A573DCC3F3 /* SampleChartTests.swift */,
 				73B125F55256DD297527F422 /* ScalePitchTests.swift */,
 				B90534C4BED046A4EA9D9322 /* ScalePlayerTests.swift */,
+				51D5B27F022CE4947DFD91A6 /* ScaleSpellingTests.swift */,
 				EE402E55CCC2095C344687F7 /* ScoreBuilderPitchTests.swift */,
 				8A63D906155A38E585D44278 /* ScoreBuilderRhythmTests.swift */,
 				665F62FAB562FF3620452E61 /* ScoreImportEndToEndTests.swift */,
@@ -534,6 +541,7 @@
 				E2DA15278695D4ACE5660BED /* MellophoneApp.swift */,
 				CA1CD96FCDB096D836D820A3 /* OrientationLock.swift */,
 				6FCDA7A4E21BCF9D4D39C727 /* RootView.swift */,
+				8F6162738271ED03E9020DD9 /* ScreenAwake.swift */,
 				C01D158C8535DEFFDBB6E3FE /* Theme.swift */,
 			);
 			path = App;
@@ -553,6 +561,7 @@
 				1D9F28AB03CF8F5D5F68E4DA /* NoteNames.swift */,
 				7762749D71CA2D7650D97483 /* PracticeLog.swift */,
 				EB271E618877C2F35B5FAE65 /* Preferences.swift */,
+				43ACE4976B226F8C16D93485 /* ReviewPrompt.swift */,
 			);
 			path = Model;
 			sourceTree = "<group>";
@@ -782,12 +791,14 @@
 				90A683A4A83D24FA6F1F5BD0 /* RasterSymbols.swift in Sources */,
 				41349DFDC334C52140EC9FC6 /* ReferenceTone.swift in Sources */,
 				1BAAE5404869F915AB018700 /* RepeatMarks.swift in Sources */,
+				776DCF69A08C2EB6BFE76DE0 /* ReviewPrompt.swift in Sources */,
 				E724F387E07FCC4E46D43BFC /* RootView.swift in Sources */,
 				79C3150B6AC77E8BD9DD15B1 /* ScalePlayer.swift in Sources */,
 				949EEC334695526E79131A65 /* ScalesView.swift in Sources */,
 				05083DFE1990A51448198ADC /* Score.swift in Sources */,
 				4DF190B8C9FAE98A0C071B03 /* ScoreBuilder.swift in Sources */,
 				C526D430BE5A89C148D53EE7 /* ScoreImporter.swift in Sources */,
+				74C7007C84184E1A9BCE9DE7 /* ScreenAwake.swift in Sources */,
 				7305A92C82023BD7C50C6355 /* StaffFitter.swift in Sources */,
 				220A201B0C0A2B7C1B17EB4C /* StaffView.swift in Sources */,
 				7215DABB82D962C9F16A2E11 /* TempoMarks.swift in Sources */,
@@ -836,6 +847,7 @@
 				9ECA9AB43C382EAE80804050 /* SampleChartTests.swift in Sources */,
 				8ADAA98DE9CD0383B6D82BBF /* ScalePitchTests.swift in Sources */,
 				9FD43EEDDD262349B6A8940E /* ScalePlayerTests.swift in Sources */,
+				505C00A9870B43404A2B1417 /* ScaleSpellingTests.swift in Sources */,
 				888635C3E2C3B46FF34B310B /* ScoreBuilderPitchTests.swift in Sources */,
 				C0CF62AB2462DEDD440D7035 /* ScoreBuilderRhythmTests.swift in Sources */,
 				7BC4116FD32E2497FFCEFBD7 /* ScoreImportEndToEndTests.swift in Sources */,
@@ -895,7 +907,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 13;
+				CURRENT_PROJECT_VERSION = 14;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = 88JY59HYPS;
 				ENABLE_NS_ASSERTIONS = NO;
@@ -911,7 +923,7 @@
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
-				MARKETING_VERSION = 2.5;
+				MARKETING_VERSION = 2.6;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -1009,7 +1021,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 13;
+				CURRENT_PROJECT_VERSION = 14;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = 88JY59HYPS;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -1031,7 +1043,7 @@
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
-				MARKETING_VERSION = 2.5;
+				MARKETING_VERSION = 2.6;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;

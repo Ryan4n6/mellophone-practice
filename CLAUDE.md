@@ -15,7 +15,11 @@ Both products are called **Honk It Up!** (#12). The Xcode target and this repo a
 
 The data tables in `index.html` (`NOTES`, `SCALES`) are the source of truth for **both** products. Every `SCALES` entry carries a required `desc`, a plain-English line saying what the exercise is and why you would play it: the names are the words a band director says out loud and mean nothing to a fifteen year old who has not heard them yet, so the name stays and the description explains it (#15). Every note in a scale renders with its fingering for the selected instrument, because a fingering app that shows a student a bare list of letters is not doing its job. An exercise played on ONE valve combination carries `hold` and shows that instead: E5 is open on a mellophone AND is the sixth partial of the 1+2 series, so a 1+2 lip slur showing the chart answer tells a student to lift their fingers mid-slur (#16). The chart fingering and "can I play this note with these valves down" are different questions.
 
-**The twelve major keys are a band book's scale pages (#92):** written F, C, G, D, A, E, B, F#, Db, Ab, Eb, Bb, each stored as the whole printed line (the scale up and down, then the arpeggio 1 3 5 8 5 3 1), then two chromatic octaves and four chromatic exercises. A line a horn book starts on low F is stored an octave up, because a mellophone's lowest note is F#3. Store only names that have a `NOTES` row AND survive the move to a bass horn's page: never Db or Gb (a tuba's copy lands on Cb or Fb, which have no row), and a sharp key's G#, D#, A# as the flats the table has. What the student reads is `scaleNoteNames`, which spells a key's chips in the key for the horn's own page (G# in A major, E# in F# major); it is display only, so the fingering and the sound are the stored row's and the staff still draws the table's spelling (#90). The chosen scale's card sits above the list and a tap scrolls to it. The iOS app does not have any of this yet (#93), so `sync-note-data.py --check` fails until that lands.
+**The twelve major keys are a band book's scale pages (#92):** written F, C, G, D, A, E, B, F#, Db, Ab, Eb, Bb, each stored as the whole printed line (the scale up and down, then the arpeggio 1 3 5 8 5 3 1), then two chromatic octaves and four chromatic exercises. A line a horn book starts on low F is stored an octave up, because a mellophone's lowest note is F#3. Store only names that have a `NOTES` row AND survive the move to a bass horn's page: never Db or Gb (a tuba's copy lands on Cb or Fb, which have no row), and a sharp key's G#, D#, A# as the flats the table has. What the student reads is `scaleNoteNames`, which spells a key's chips in the key for the horn's own page (G# in A major, E# in F# major); it is display only, so the fingering and the sound are the stored row's. The chosen scale's card sits above the list and a tap scrolls to it. The iOS app has the same twenty-three since #93: `Scale.shownNames(on:)` is the spelling's twin, pinned to the book's key signatures in `ScaleSpellingTests`, the list is in three parts (`ScaleGroup`, sorted by what a scale is), and its detail opens under the row.
+
+**A note is drawn the way the page spells it (#90):** `NOTES` has no G#, D# or A# rows, so anything that draws a written name on a staff goes through `spelledNote` / `Note.spelled`, which works the staff place out from the letter, and never `NOTES.find` / `Note.named`. Do not add the rows: every black key would be in the drill and the pickers twice. `semitoneValue` is arithmetic on the letter for the same reason; as a list of known spellings it left a chart's E#, B#, Cb and Fb with no fingering.
+
+**Scales loop on both products (#110)**, off until asked for, `mello-scale-loop`. On iOS a tap on a scale's note sounds it and a hold opens the note check on it, except in a lip slur, whose valves are not the chart's.
 
 **The audio is tested by ear, arithmetically** (`MellophoneTests/ScalePitchTests.swift`). Every other audio test checks the sound is present and well behaved; none would notice the app playing A440 for every note of every scale. This one measures the fundamental of each rendered note with a YIN detector and names it back, to 15 cents. Two rules it was built under: the detector is calibrated against synthetic tones of known pitch BEFORE it is allowed to judge the app (plain autocorrelation locks onto subharmonics and reported octave-down errors that looked exactly like the app playing wrong notes), and a negative control proves a deliberately swapped note is actually caught. A correction goes into `index.html` first, then gets carried into the Swift model with `python3 ios/scripts/sync-note-data.py`.
 
@@ -113,7 +117,7 @@ The page says the app exists: `#appPlug`, the last card on the page, a link to t
 
 ### Persistence
 
-`localStorage`, keys prefixed `mello-`: `mello-range-low`, `mello-range-high`, `mello-instrument`, `mello-scale-speed`, `mello-practice-log`, `mello-language` (`en`, `es`, `fr`; the browser's language until chosen), `mello-note-names` (`letters`, `solfege`, `solfegeFrench`, the iOS raw values) and `mello-note-names-chosen`, and `mello-app-plug` (`later` once "Not now" is tapped on the app's card, #101). `mello-instrument` holds the same raw values the iOS app uses (`mellophone`, `frenchHorn`, `trumpet`) and falls back to mellophone with a `[INSTRUMENT]` console error if it holds anything else. The practice log is a JSON array of `{date, seconds}`, newest first, capped at 50 entries. `mello-scale-speed` is read back by `loadScaleSpeed` since #56; for years it was written and never read. `saveSession` silently ignores sessions under 10 seconds.
+`localStorage`, keys prefixed `mello-`: `mello-range-low`, `mello-range-high`, `mello-instrument`, `mello-scale-speed`, `mello-practice-log`, `mello-language` (`en`, `es`, `fr`; the browser's language until chosen), `mello-note-names` (`letters`, `solfege`, `solfegeFrench`, the iOS raw values) and `mello-note-names-chosen`, and `mello-app-plug` (`later` once "Not now" is tapped on the app's card, #101). `mello-instrument` holds the same raw values the iOS app uses (`mellophone`, `frenchHorn`, `trumpet`) and falls back to mellophone with a `[INSTRUMENT]` console error if it holds anything else. The practice log is a JSON array of `{date, seconds}`, newest first, capped at 50 entries. `mello-scale-loop` is `1` or `0`. `mello-scale-speed` is read back by `loadScaleSpeed` since #56; for years it was written and never read. `saveSession` silently ignores sessions under 10 seconds.
 
 ## The iOS app (`ios/`)
 
@@ -394,6 +398,14 @@ are taken and a sixth becomes a "More" list.
   `compose-store-shots.py` (the headlines) and `upload-store-shots.py` if the
   chart or the note check screen changes. A released version's screenshots
   are locked, so new ones ride a new version.
+- **The screen is held on through `ScreenAwake` only** (#111), while a chart or
+  the note check is open or a scale plays, never for the metronome. Do not
+  set `isIdleTimerDisabled` anywhere else.
+- **Apple's rating box is asked for in one place** (`ReviewPrompt`, #101):
+  after three good moments (a note confirmed, a chart played to its end) on
+  two different days, once a version, 120 days apart, and only from the
+  `onDismiss` of the tuner, a chart or a scale's note check. Never on launch
+  and never over a chart or the microphone. Logs `[REVIEW]`.
 - **The share card shares TEXT, never a `URL`** (#101,
   `TrainerView.shareCard`): the share sheet fetches a URL's preview over the
   network, and this app makes no requests. Logs `[SHARE]`.
@@ -401,15 +413,16 @@ are taken and a sixth becomes a "More" list.
   note in the sample chart on his iPhone, played two notes, and it called
   both (#22). On 2026-10-13 he tuned a trumpet with the tuner, 27 notes
   confirmed (#32). Still not reported from a phone: "Hear it" through the speaker
-  while the session records, and playback after the sheet closes. There is no
-  stall watchdog on `PartPlayer`, so a part playing through a screen lock is
-  untested.
+  while the session records, and playback after the sheet closes. `PartPlayer`
+  repairs a stall since #111, proved by pausing the engine and not yet by
+  locking a real phone.
 - Preferences: `mello-part-tempo` (40 to 220, default 100, for charts that
   print no tempo),
   `mello-part-count-in`, `mello-part-view` (`music` or `names`) and
   `mello-card-lines` (2 to 4, default 4). Debug launch args: `-openChart <path>`, `-partFrom <bar>`,
   `-autoPlayPart YES`, `-tapNote <n>`, `-checkNote <n>`, `-listenFake <Hz>`,
-  `-tune YES` with `-tuneNote <n>` for the tuner, `-checkHeight <points>`, and
+  `-tune YES` with `-tuneNote <n>` for the tuner, `-startScale <name>` with
+  `-scaleNote <n>` for a scale and the check on its note, `-checkHeight <points>`, and
   `-partView music|names`.
 
 ### Measuring the score reader against a real chart
