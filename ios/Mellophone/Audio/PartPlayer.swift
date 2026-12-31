@@ -64,6 +64,8 @@ enum PartRoom: String, CaseIterable, Identifiable {
 /// owns its `ScalePlayer`, and hands it to whichever chart is open.
 final class PartPlayer: ObservableObject {
     @Published private(set) var isPlaying = false
+    /// Runs that reached their last note, not ones that were stopped (#101).
+    @Published private(set) var finishedRuns = 0
     /// The slot of `PartTimeline` currently sounding. Nil when stopped and
     /// during the count-in.
     @Published private(set) var currentSlot: Int?
@@ -100,8 +102,11 @@ final class PartPlayer: ObservableObject {
         let loop: Bool
         let countInFrames: Int
         let partFrames: Int
+        /// Where in the part this session's first sample is. Nought, except
+        /// for one that picked up after a stall (#111).
+        let base: Int
         /// Only touched on the render queue.
-        var next = 0
+        var next: Int
 
         private let lock = NSLock()
         private var cancelled = false
@@ -109,7 +114,7 @@ final class PartPlayer: ObservableObject {
         func cancel() { lock.withLock { cancelled = true } }
 
         init(timeline: PartTimeline, chunks: [PartTimeline.Chunk], format: AVAudioFormat,
-             volume: Double, loop: Bool, countInFrames: Int) {
+             volume: Double, loop: Bool, countInFrames: Int, startingAt first: Int = 0) {
             self.timeline = timeline
             self.chunks = chunks
             self.format = format
@@ -117,6 +122,8 @@ final class PartPlayer: ObservableObject {
             self.loop = loop
             self.countInFrames = countInFrames
             self.partFrames = chunks.reduce(0) { $0 + $1.frames }
+            self.next = first
+            self.base = chunks.prefix(first).reduce(0) { $0 + $1.frames }
         }
     }
 
@@ -126,6 +133,7 @@ final class PartPlayer: ObservableObject {
 
     func play(_ timeline: PartTimeline, countIn: Bool, loop: Bool, volume: Double) {
         stop()
+        repairsInARow = 0
         #if DEBUG
         let pressed = Date()
         #endif
@@ -309,6 +317,7 @@ final class PartPlayer: ObservableObject {
         currentMeasure = nil
         currentBeat = nil
         countInBeat = nil
+        finishedRuns += 1
         Log.tone.info("[PART] finished")
         #if DEBUG
         FileLog.write("[PART] finished")
@@ -386,17 +395,18 @@ final class PartPlayer: ObservableObject {
     /// is pointing at, and over a four page chart it would drift a long way.
     private func startUITimer(for session: Session) {
         let rate = session.format.sampleRate
+        lastSample = nil
+        stalledTicks = 0
         let timer = Timer(timeInterval: 1.0 / 30.0, repeats: true) { [weak self] _ in
-            guard
-                let self, self.session === session,
-                let nodeTime = self.player.lastRenderTime,
-                let playerTime = self.player.playerTime(forNodeTime: nodeTime)
-            else { return }
+            guard let self, self.session === session else { return }
+            let sample = self.player.lastRenderTime.flatMap { self.player.playerTime(forNodeTime: $0)?.sampleTime }
+            if self.hasStalled(at: sample) { self.recover(session); return }
+            guard let sample else { return }
 
             // The player's own timeline starts at zero when it is told to play,
             // and the first buffer was queued before that, so a sample time IS
             // the distance into this run.
-            let elapsed = Int(playerTime.sampleTime)
+            let elapsed = Int(sample)
             guard elapsed >= 0 else { return }
 
             if elapsed < session.countInFrames {
@@ -406,7 +416,7 @@ final class PartPlayer: ObservableObject {
                 return
             }
 
-            var position = elapsed - session.countInFrames
+            var position = elapsed - session.countInFrames + session.base
             if session.loop, session.partFrames > 0 { position %= session.partFrames }
             let seconds = Double(position) / rate
             let slot = session.timeline.slot(at: seconds)
@@ -419,6 +429,107 @@ final class PartPlayer: ObservableObject {
         }
         RunLoop.main.add(timer, forMode: .common)
         uiTimer = timer
+    }
+
+    // MARK: - Stalls (#111)
+
+    /// Ticks of the 30 Hz timer the player's clock may stand still for. A
+    /// second: the metronome allows itself half that, and here a wrong guess
+    /// repeats a bar in front of the student instead of moving a click.
+    private static let stalledTicksBeforeRepair = 30
+    private static let repairsBeforeGivingUp = 3
+    private var lastSample: AVAudioFramePosition?
+    private var stalledTicks = 0
+    private var repairsInARow = 0
+    /// Times the graph has been rebuilt under a run. For the tests.
+    private(set) var repairs = 0
+
+    /// Whether the player's clock has stopped under a run.
+    ///
+    /// The one honest signal, found for the metronome when a locked phone
+    /// stopped rendering with every flag still saying it was playing (see "The
+    /// engine lies when it stalls" in `ios/README.md`). A clock that has not
+    /// been read yet is a cold start and not a stall.
+    private func hasStalled(at sample: AVAudioFramePosition?) -> Bool {
+        guard let last = lastSample else { lastSample = sample; return false }
+        if let sample, sample != last {
+            lastSample = sample
+            stalledTicks = 0
+            repairsInARow = 0
+            return false
+        }
+        stalledTicks += 1
+        return stalledTicks >= Self.stalledTicksBeforeRepair
+    }
+
+    /// Rebuild the audio graph and pick the part up at the start of the few
+    /// bars it stopped in. A run that never got past the count-in starts at
+    /// its first bar.
+    private func recover(_ stalled: Session) {
+        repairsInARow += 1
+        guard repairsInARow <= Self.repairsBeforeGivingUp else {
+            Log.tone.error("[PART] still stalled after \(Self.repairsBeforeGivingUp, privacy: .public) rebuilds, stopping")
+            stop()
+            return
+        }
+        repairs += 1
+        var position = max(0, Int(lastSample ?? 0) - stalled.countInFrames + stalled.base)
+        if stalled.partFrames > 0 { position = stalled.loop ? position % stalled.partFrames : min(position, stalled.partFrames - 1) }
+        var index = 0, through = 0
+        while index < stalled.chunks.count - 1, through + stalled.chunks[index].frames <= position {
+            through += stalled.chunks[index].frames
+            index += 1
+        }
+        Log.tone.error("[PART] render stalled at frame \(position, privacy: .public), rebuilding the audio graph and going on from chunk \(index, privacy: .public)")
+        #if DEBUG
+        FileLog.write("[PART] STALLED at frame \(position), going on from chunk \(index), repair \(repairsInARow)")
+        #endif
+
+        // Each step is timed because this runs on the main thread, so a slow
+        // one is a frozen screen.
+        var clock = Date(), steps: [String] = []
+        func lap(_ step: String) {
+            steps.append("\(step) \(Int(Date().timeIntervalSince(clock) * 1000)) ms")
+            clock = Date()
+        }
+        defer {
+            Log.tone.info("[PART] rebuild: \(steps.joined(separator: ", "), privacy: .public)")
+            #if DEBUG
+            FileLog.write("[PART] rebuild: \(steps.joined(separator: ", "))")
+            #endif
+        }
+
+        uiTimer?.invalidate()
+        uiTimer = nil
+        stalled.cancel()
+        renderQueue.sync {}
+        lap("render queue")
+        player.stop()
+        lap("player stop")
+        AudioEngineHost.shared.engine.stop()
+        lap("engine stop")
+        do {
+            let format = try connectedFormat()
+            lap("engine start")
+            // The chunks are cut at the old rate. A new one means a new route,
+            // and a new route stops a part (see below).
+            guard format.sampleRate == stalled.format.sampleRate else { stop(); return }
+            let session = Session(timeline: stalled.timeline, chunks: stalled.chunks, format: format,
+                                  volume: stalled.volume, loop: stalled.loop, countInFrames: 0, startingAt: index)
+            self.session = session
+            renderQueue.sync {
+                scheduleNext(session)
+                scheduleNext(session)
+            }
+            lap("first bars")
+            player.play()
+            lap("play")
+            countInBeat = nil
+            startUITimer(for: session)
+        } catch {
+            Log.tone.error("[PART] could not rebuild after a stall: \(error.localizedDescription, privacy: .public)")
+            stop()
+        }
     }
 
     /// Unplugging headphones stops the engine and leaves this player silent

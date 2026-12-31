@@ -34,6 +34,12 @@ final class PracticeLog: ObservableObject {
 
     var totalSeconds: Int { sessions.reduce(0) { $0 + $1.seconds } }
 
+    /// The last seven days, to the second (#113): what a practice sheet asks for.
+    func recentSeconds(now: Date = Date()) -> Int {
+        let from = now.addingTimeInterval(-7 * 86_400)
+        return sessions.reduce(0) { $0 + ($1.date > from && $1.date <= now ? $1.seconds : 0) }
+    }
+
     /// Returns false when the session was too short to record, so the UI can say
     /// so rather than appearing to do nothing.
     @discardableResult

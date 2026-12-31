@@ -142,6 +142,7 @@ struct NoteCheckView: View {
             #endif
         }
         .onAppear { listener.start(target: check.soundingFrequency) }
+        .keepsScreenAwake("note check", renewedBy: confirmation.isConfirmed)
         .onDisappear {
             listener.stop()
             tone.stop()
@@ -192,6 +193,7 @@ struct NoteCheckView: View {
         .onChange(of: listener.reading) { _, reading in
             if confirmation.take(check.verdict(heard: reading.frequency)) {
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
+                ReviewPrompt.shared.good("note")
                 let cents = check.cents(heard: reading.frequency) ?? 0
                 Log.audio.info("[LISTEN] confirmed \(check.writtenName, privacy: .public) at \(cents, privacy: .public) cents, inside \(check.tolerance, privacy: .public)")
                 #if DEBUG

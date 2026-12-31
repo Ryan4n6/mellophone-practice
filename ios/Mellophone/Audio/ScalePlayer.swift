@@ -26,14 +26,19 @@ final class ScalePlayer: ObservableObject {
     /// index without knowing how the buffer was built.
     private var interval: Double = 0.5
     private var noteCount = 0
+    private var looping = false
     /// Where playback began on the player's timeline, resolved LAZILY on the
     /// first UI tick that can read the clock. Nil until then, which is a normal
     /// state for the first few milliseconds and not a failure.
     private var startSample: AVAudioFramePosition?
     private var sampleRate: Double = 48_000
     private var uiTimer: Timer?
+    /// Which run is playing. A stopped run's buffer still calls back, a moment
+    /// later and on the main queue, and by then the next one can have started:
+    /// without this it would mark the new run finished (#110).
+    private var run = 0
 
-    func play(_ scale: Scale, on instrument: Instrument, millisecondsPerNote: Int, volume: Double) {
+    func play(_ scale: Scale, on instrument: Instrument, millisecondsPerNote: Int, volume: Double, loop: Bool = false) {
         stop()
 
         guard AudioSessionController.shared.activate() else {
@@ -62,6 +67,7 @@ final class ScalePlayer: ObservableObject {
 
             interval = Double(millisecondsPerNote) / 1000
             noteCount = notes.count
+            looping = loop
             sampleRate = format.sampleRate
 
             guard let buffer = Self.render(
@@ -69,7 +75,8 @@ final class ScalePlayer: ObservableObject {
                 interval: interval,
                 volume: volume,
                 format: format,
-                brightnessFloor: instrument.brightnessFloor
+                brightnessFloor: instrument.brightnessFloor,
+                loop: loop
             ) else {
                 Log.tone.error("[SCALE] play ABORTED: could not render buffer")
             #if DEBUG
@@ -100,8 +107,10 @@ final class ScalePlayer: ObservableObject {
             // This handler also fires when stop() flushes the buffer, so
             // finish() has to be safe to run after an explicit stop. It is:
             // both just clear the same state.
-            player.scheduleBuffer(buffer, at: nil, options: []) { [weak self] in
-                DispatchQueue.main.async { self?.finish() }
+            run += 1
+            let mine = run
+            player.scheduleBuffer(buffer, at: nil, options: loop ? .loops : []) { [weak self] in
+                DispatchQueue.main.async { self?.finish(mine) }
             }
             startSample = nil
             player.play()
@@ -109,7 +118,7 @@ final class ScalePlayer: ObservableObject {
             isPlaying = true
             currentIndex = 0
             startUITimer()
-            Log.tone.info("[SCALE] playing \(scale.name, privacy: .public), \(notes.count, privacy: .public) notes at \(millisecondsPerNote, privacy: .public) ms")
+            Log.tone.info("[SCALE] playing \(scale.name, privacy: .public), \(notes.count, privacy: .public) notes at \(millisecondsPerNote, privacy: .public) ms\(loop ? ", looped" : "", privacy: .public)")
             #if DEBUG
             FileLog.write("[SCALE] scheduled \(scale.name), \(notes.count) notes, \(millisecondsPerNote) ms, \(buffer.frameLength) frames, engineRunning=\(AudioEngineHost.shared.engine.isRunning)")
             #endif
@@ -126,6 +135,7 @@ final class ScalePlayer: ObservableObject {
     }
 
     func stop() {
+        run += 1
         uiTimer?.invalidate()
         uiTimer = nil
         player.stop()
@@ -133,7 +143,8 @@ final class ScalePlayer: ObservableObject {
         currentIndex = nil
     }
 
-    private func finish() {
+    private func finish(_ finished: Int) {
+        guard finished == run else { return }
         uiTimer?.invalidate()
         uiTimer = nil
         isPlaying = false
@@ -163,8 +174,11 @@ final class ScalePlayer: ObservableObject {
 
             let elapsed = Double(playerTime.sampleTime - start) / self.sampleRate
             let index = Int(elapsed / self.interval)
-            guard index >= 0, index < self.noteCount else { return }
-            if self.currentIndex != index { self.currentIndex = index }
+            guard index >= 0, self.looping || index < self.noteCount else { return }
+            // A looped buffer is exactly one interval per note, so the clock
+            // running on past the end is the next time round.
+            let shown = index % self.noteCount
+            if self.currentIndex != shown { self.currentIndex = shown }
         }
         RunLoop.main.add(timer, forMode: .common)
         uiTimer = timer
@@ -179,7 +193,7 @@ final class ScalePlayer: ObservableObject {
     /// Each note sounds for 90% of the gap to the next one, matching the web
     /// version, so the notes are separated rather than slurred together.
     static func render(notes: [Note], interval: Double, volume: Double, format: AVAudioFormat,
-                       brightnessFloor: Double = 0) -> AVAudioPCMBuffer? {
+                       brightnessFloor: Double = 0, loop: Bool = false) -> AVAudioPCMBuffer? {
         let events = notes.enumerated().map { index, note in
             var event = ToneSequence.Event(frequency: note.frequency,
                                            onset: Double(index) * interval,
@@ -187,6 +201,25 @@ final class ScalePlayer: ObservableObject {
             event.brightnessFloor = brightnessFloor
             return event
         }
-        return ToneSequence.render(events: events, volume: volume, format: format)
+        guard let once = ToneSequence.render(events: events, volume: volume, format: format) else { return nil }
+        return loop ? padded(once, seconds: Double(notes.count) * interval) : once
+    }
+
+    /// The same sound with silence after it, up to `seconds`.
+    ///
+    /// A run ends when its last note does, a tenth of a note before the next
+    /// one would start. Looped as it is, every time round would come in early
+    /// by that much, and the exercise is about being even (#110).
+    static func padded(_ buffer: AVAudioPCMBuffer, seconds: Double) -> AVAudioPCMBuffer? {
+        let frames = AVAudioFrameCount((seconds * buffer.format.sampleRate).rounded())
+        guard frames > buffer.frameLength,
+              let longer = AVAudioPCMBuffer(pcmFormat: buffer.format, frameCapacity: frames),
+              let from = buffer.floatChannelData, let to = longer.floatChannelData else { return buffer }
+        longer.frameLength = frames
+        for channel in 0..<Int(buffer.format.channelCount) {
+            to[channel].update(from: from[channel], count: Int(buffer.frameLength))
+            (to[channel] + Int(buffer.frameLength)).update(repeating: 0, count: Int(frames - buffer.frameLength))
+        }
+        return longer
     }
 }

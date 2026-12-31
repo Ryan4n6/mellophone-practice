@@ -4,6 +4,7 @@ struct TimerView: View {
     @StateObject private var timer = PracticeTimer()
     @StateObject private var log = PracticeLog()
     @State private var tooShortNotice = false
+    @State private var askingToClear = false
 
     var body: some View {
         PageScaffold(title: "Practice Timer", subtitle: "Time it, then log it") {
@@ -89,6 +90,13 @@ struct TimerView: View {
                     .scaledFont(13)
                     .foregroundStyle(Theme.textDim)
                     .frame(maxWidth: .infinity, alignment: .center)
+                if log.recentSeconds() > 0 {
+                    Text("Last 7 days: \(formatDuration(log.recentSeconds()))")
+                        .scaledFont(13, .bold)
+                        .monospacedDigit()
+                        .foregroundStyle(Theme.gold)
+                        .frame(maxWidth: .infinity, alignment: .center)
+                }
 
                 ForEach(log.sessions) { session in
                     HStack {
@@ -107,7 +115,7 @@ struct TimerView: View {
                     }
                 }
 
-                Button { log.clear() } label: {
+                Button { askingToClear = true } label: {
                     Text("Clear Log")
                         .scaledFont(13, .semibold)
                         .foregroundStyle(Theme.red)
@@ -118,6 +126,11 @@ struct TimerView: View {
                 }
                 .buttonStyle(.plain)
                 .padding(.top, 6)
+                // Asked first (#113). One tap used to wipe every session.
+                .confirmationDialog("Clear every session? This cannot be undone.", isPresented: $askingToClear, titleVisibility: .visible) {
+                    Button("Clear Log", role: .destructive) { log.clear() }
+                    Button("Cancel", role: .cancel) {}
+                }
             }
         }
         .card()

@@ -144,7 +144,9 @@ final class NoteDataTests: XCTestCase {
         // And the rows under the treble staff for the bass horns (#72), E1 to
         // F3, thirty of them, so 66.
         XCTAssertEqual(Note.all.count, 66)
-        XCTAssertEqual(Scale.all.count, 10)
+        // Twelve keys, two chromatic octaves, four chromatic exercises, three
+        // lip slurs and two long tones (#92, #93).
+        XCTAssertEqual(Scale.all.count, 23)
     }
 
     /// `selectable` drops a flat only when a sharp spelling exists at the same

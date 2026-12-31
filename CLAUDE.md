@@ -15,7 +15,11 @@ Both products are called **Honk It Up!** (#12). The Xcode target and this repo a
 
 The data tables in `index.html` (`NOTES`, `SCALES`) are the source of truth for **both** products. Every `SCALES` entry carries a required `desc`, a plain-English line saying what the exercise is and why you would play it: the names are the words a band director says out loud and mean nothing to a fifteen year old who has not heard them yet, so the name stays and the description explains it (#15). Every note in a scale renders with its fingering for the selected instrument, because a fingering app that shows a student a bare list of letters is not doing its job. An exercise played on ONE valve combination carries `hold` and shows that instead: E5 is open on a mellophone AND is the sixth partial of the 1+2 series, so a 1+2 lip slur showing the chart answer tells a student to lift their fingers mid-slur (#16). The chart fingering and "can I play this note with these valves down" are different questions.
 
-**The twelve major keys are a band book's scale pages (#92):** written F, C, G, D, A, E, B, F#, Db, Ab, Eb, Bb, each stored as the whole printed line (the scale up and down, then the arpeggio 1 3 5 8 5 3 1), then two chromatic octaves and four chromatic exercises. A line a horn book starts on low F is stored an octave up, because a mellophone's lowest note is F#3. Store only names that have a `NOTES` row AND survive the move to a bass horn's page: never Db or Gb (a tuba's copy lands on Cb or Fb, which have no row), and a sharp key's G#, D#, A# as the flats the table has. What the student reads is `scaleNoteNames`, which spells a key's chips in the key for the horn's own page (G# in A major, E# in F# major); it is display only, so the fingering and the sound are the stored row's and the staff still draws the table's spelling (#90). The chosen scale's card sits above the list and a tap scrolls to it. The iOS app does not have any of this yet (#93), so `sync-note-data.py --check` fails until that lands.
+**The twelve major keys are a band book's scale pages (#92):** written F, C, G, D, A, E, B, F#, Db, Ab, Eb, Bb, each stored as the whole printed line (the scale up and down, then the arpeggio 1 3 5 8 5 3 1), then two chromatic octaves and four chromatic exercises. A line a horn book starts on low F is stored an octave up, because a mellophone's lowest note is F#3. Store only names that have a `NOTES` row AND survive the move to a bass horn's page: never Db or Gb (a tuba's copy lands on Cb or Fb, which have no row), and a sharp key's G#, D#, A# as the flats the table has. What the student reads is `scaleNoteNames`, which spells a key's chips in the key for the horn's own page (G# in A major, E# in F# major); it is display only, so the fingering and the sound are the stored row's. The chosen scale's card sits above the list and a tap scrolls to it. The iOS app has the same twenty-three since #93: `Scale.shownNames(on:)` is the spelling's twin, pinned to the book's key signatures in `ScaleSpellingTests`, the list is in three parts (`ScaleGroup`, sorted by what a scale is), and its detail opens under the row.
+
+**A note is drawn the way the page spells it (#90):** `NOTES` has no G#, D# or A# rows, so anything that draws a written name on a staff goes through `spelledNote` / `Note.spelled`, which works the staff place out from the letter, and never `NOTES.find` / `Note.named`. Do not add the rows: every black key would be in the drill and the pickers twice. `semitoneValue` is arithmetic on the letter for the same reason; as a list of known spellings it left a chart's E#, B#, Cb and Fb with no fingering.
+
+**Scales loop on both products (#110)**, off until asked for, `mello-scale-loop`. On iOS a tap on a scale's note sounds it and a hold opens the note check on it, except in a lip slur, whose valves are not the chart's.
 
 **The audio is tested by ear, arithmetically** (`MellophoneTests/ScalePitchTests.swift`). Every other audio test checks the sound is present and well behaved; none would notice the app playing A440 for every note of every scale. This one measures the fundamental of each rendered note with a YIN detector and names it back, to 15 cents. Two rules it was built under: the detector is calibrated against synthetic tones of known pitch BEFORE it is allowed to judge the app (plain autocorrelation locks onto subharmonics and reported octave-down errors that looked exactly like the app playing wrong notes), and a negative control proves a deliberately swapped note is actually caught. A correction goes into `index.html` first, then gets carried into the Swift model with `python3 ios/scripts/sync-note-data.py`.
 
@@ -25,7 +29,7 @@ The data tables in `index.html` (`NOTES`, `SCALES`) are the source of truth for 
 
 **Range:** F#3 to C6 is the treble horns' span and what is expected of a drum corps lead player. The practice range defaults to C4 to G5, which is where a high school player lives. The tuba's span is E1 to F4 and its working range Bb1 to F3, the bass clef euphonium's E2 to Bb4 and Bb2 to F4: the mellophone's range moved to the same place in each horn's series (#72). Every span is `Instrument.span` / `INSTRUMENTS[k].span`, and a saved range a newly chosen horn does not play resets to its working range (`[RANGE]`).
 
-**Play is a preview behind `?play` (#95):** games, goals and a streak on top of the tools (Scale Run by microphone, Valve Blitz, Name It; stars, a level, three goals a day, a key of the day, horn colours that unlock). It exists only in a browser that opened the page with `?play` (kept in `mello-arcade`; `?play=off` forgets it), and `arcadeInit` does nothing otherwise, so the page a visitor gets is unchanged. Everything is the `arcade*` functions and `.pg-*` styles; progress is `mello-arcade-save`. Rules: it decides nothing about music (notes, fingerings and sounding pitch come from `NOTES`, `SCALES`, `fingeringFor`, `soundingFrequency`); the microphone is the tuner's `listenStart`, on only while a Scale Run is being played, and every way out of a game goes through `arcadeLeave` or `arcadeFinish`, which switch it off; a screen is a number, a big button and at most one short line. Its words are English and are NOT in `STRINGS` on purpose (the panel is built by script so `check-language.js` never reads them): translate them when it stops being a preview, and that is also when the tabs get folded for everyone and the iOS app gets a say. Headless Chrome's fake microphone is silent on this Mac; to test a Scale Run by ear, hand the page a recording as its stream (a `MediaStreamDestination` returned from a replaced `getUserMedia`).
+**Play is a preview behind `?play` (#95):** games, goals and a streak on top of the tools (Scale Run by microphone, Valve Blitz, Name It; stars, a level, three goals a day, a key of the day, horn colours that unlock). It exists only in a browser that opened the page with `?play` (kept in `mello-arcade`; `?play=off` forgets it), and `arcadeInit` does nothing otherwise, so the page a visitor gets is unchanged. Everything is the `arcade*` functions and `.pg-*` styles; progress is `mello-arcade-save`. Rules: it decides nothing about music (notes, fingerings and sounding pitch come from `NOTES`, `SCALES`, `fingeringFor`, `soundingFrequency`); the microphone is the tuner's `listenStart`, on only while a Scale Run is being played, and every way out of a game goes through `arcadeLeave` or `arcadeFinish`, which switch it off; a screen is a number, a big button and at most one short line. Its words are English and are NOT in `STRINGS` on purpose (the panel is built by script so `check-language.js` never reads them): translate them when it stops being a preview, and that is also when the tabs get folded for everyone. The iOS app has Valve Blitz and Name It since #117, translated in its catalog. Headless Chrome's fake microphone is silent on this Mac; to test a Scale Run by ear, hand the page a recording as its stream (a `MediaStreamDestination` returned from a replaced `getUserMedia`).
 
 ## Commands
 
@@ -41,8 +45,9 @@ The web app has no build, no bundler and no package manager. It has one check sc
 - Check the languages: `node scripts/check-language.js` (#68). The note naming rule, the drill's Do Re Mi answers, every key the page asks for in both languages with its arguments, and every key shared with the iOS catalog holding the catalog's translation. Run it after adding any text to the page.
 - Check the horn drawings: `node scripts/check-glyphs.js` (#79). The website's `HORN_DRAWINGS` against `ios/Mellophone/Views/BrassGlyph.swift` and `Instrument.glyph`, read as text, number for number. Run it after touching a drawing on either side.
 - Check what search engines and link previews see: `node scripts/check-seo.js` (#83). The title, description, canonical, Open Graph and Twitter tags, the JSON-LD (the free web app and the free iOS app), `og-image.png` at 1200 x 630, `sitemap.xml`, and that the head still makes the page load nothing. `69b727d14809608d988288d897af67eb.txt` is the IndexNow key that lets Bing be told about a change; it is public by design.
+- Check the drill, tap tempo, timer and log: `node scripts/check-practice.js` (#113 to #116). The tap tempo and timer arithmetic on the same numbers `PracticePolishTests` uses, then the page in headless Chrome: one answer a question, time counted while the page was gone, Clear Log asks first, and the fingering chart beside the tab from 1000 wide. Fifteen seconds.
 - Check the Play preview's arithmetic: `node scripts/check-play.js` (#95). What counts as a note in a Scale Run on every key and horn (and that the page's written pitch counts for nothing on a mellophone), streaks, and that a goal pays once.
-- Those seven load the page's `<script>` with no DOM, so nothing at the top level of the script may touch `document` or `window`; listeners go in `init()`.
+- Those that say nothing about Chrome load the page's `<script>` with no DOM, so nothing at the top level of the script may touch `document` or `window`; listeners go in `init()`.
 - Check that it opens with no signal: `node scripts/check-offline.js` (#78). The one check that cannot run in node: it drives a real headless Chrome over the DevTools protocol against a local copy of the site, switches the server off, and expects the Trainer; then puts a new page on the server and expects the old one at once and the new one on the open after. About fifteen seconds. Run it after touching `sw.js`, the manifest or the page's `<head>`.
 - Check every screen fits a phone: `node scripts/check-layout.js` (#81). Each tab and the tuner at 320 and 375, in all three languages, on a treble and a bass horn, in headless Chrome, then as an iPhone for the app's card (#101); fails on a page wider than the phone. One element too wide makes a phone zoom the whole page out. A `<select>` is as wide as its longest option and a flex item will not shrink below its content without `min-width: 0`, so run it after adding a picker, a row of buttons or a translation. Both browser checks share `scripts/lib/chrome.js`.
 - Check the new address: `node scripts/check-edge.js` (#1), then `--live` after a deploy. The page is served at https://honkitup.themassfellers.com by `edge/worker.js` (and still at its first name, https://mellophone.themassfellers.com, which must never redirect either, #86), a Cloudflare Worker that passes every request through to the github.io copy, adds `no-transform` (without it Cloudflare's Bot Fight Mode injects a script that makes the page load something) and counts each request in Workers Analytics Engine (`honk_it_up_hits`: kind, path, country, language, crawler or not, which name; no IP, no user agent). The local run is the Worker's own code against the real GitHub Pages. Deploy it from `edge/` with `env -u CLOUDFLARE_API_TOKEN npx wrangler deploy`; it only changes when `edge/` does.
@@ -111,9 +116,13 @@ The page speaks English, Spanish and French, and every font size is in rem so th
 
 The page says the app exists: `#appPlug`, the last card on the page, a link to the App Store with no country in it. To an iPhone or iPad `placeAppPlug` puts it first, above the tabs, with "Not now", which keeps `mello-app-plug` = `later` and sends it back to the bottom for good. It is a link and loads nothing. The reason it is there: over 90 days the App Store counted 2 visitors sent by a web page while the site had about 80 opens a month, and Safari's own banner (the `apple-itunes-app` tag) shows in Safari only. There is no Google Analytics and there will not be: the page loads nothing, and the only count is the Worker's (`honk_it_up_hits`), which never sees a visit to the github.io address. Logs `[APP]`.
 
+### The drill, the icons and a wide window (#114 to #116)
+
+The drill is answered by tapping a grid of the practice range (`buildDrillAnswers`), as on iOS; the text field shows only where there is a mouse. `drillPending` means a result is showing and nothing else may answer. Whatever changes the range, the horn or the sharps and flats calls `refreshDrill`, so the note asked can always be tapped. `tapTempo` is `Audio/TapTempo.swift` line for line. Icons are the `<symbol>`s at the top of the body through `icon()` and `setButton()`, never emoji and never U+25B6, which is a blue box on some phones. From 1000 wide the fingering chart sits beside the tab and stays there (`@media (min-width: 1000px)`), except in the Play preview.
+
 ### Persistence
 
-`localStorage`, keys prefixed `mello-`: `mello-range-low`, `mello-range-high`, `mello-instrument`, `mello-scale-speed`, `mello-practice-log`, `mello-language` (`en`, `es`, `fr`; the browser's language until chosen), `mello-note-names` (`letters`, `solfege`, `solfegeFrench`, the iOS raw values) and `mello-note-names-chosen`, and `mello-app-plug` (`later` once "Not now" is tapped on the app's card, #101). `mello-instrument` holds the same raw values the iOS app uses (`mellophone`, `frenchHorn`, `trumpet`) and falls back to mellophone with a `[INSTRUMENT]` console error if it holds anything else. The practice log is a JSON array of `{date, seconds}`, newest first, capped at 50 entries. `mello-scale-speed` is read back by `loadScaleSpeed` since #56; for years it was written and never read. `saveSession` silently ignores sessions under 10 seconds.
+`localStorage`, keys prefixed `mello-`: `mello-range-low`, `mello-range-high`, `mello-instrument`, `mello-scale-speed`, `mello-practice-log`, `mello-language` (`en`, `es`, `fr`; the browser's language until chosen), `mello-note-names` (`letters`, `solfege`, `solfegeFrench`, the iOS raw values) and `mello-note-names-chosen`, and `mello-app-plug` (`later` once "Not now" is tapped on the app's card, #101). `mello-instrument` holds the same raw values the iOS app uses (`mellophone`, `frenchHorn`, `trumpet`) and falls back to mellophone with a `[INSTRUMENT]` console error if it holds anything else. The practice log is a JSON array of `{date, seconds}`, newest first, capped at 50 entries. `mello-scale-loop` is `1` or `0`. `mello-metro-tempo` and `mello-metro-beats` are the metronome's last tempo and meter on both products (#114). `mello-timer` is a running or paused practice timer, `{banked, startedAt}` (iOS: `mello-timer-banked`, `mello-timer-started`): the timer counts from the wall clock, never from ticks, and a run left going over four hours is dropped (#113). A log entry also has `at`, a time in ms, since #113; older ones do not and are left out of "Last 7 days". `mello-scale-speed` is read back by `loadScaleSpeed` since #56; for years it was written and never read. `saveSession` does not log a session under 10 seconds, and says so.
 
 ## The iOS app (`ios/`)
 
@@ -387,13 +396,28 @@ are taken and a sixth becomes a "More" list.
   euphonium and bass clef charts, #72, #73; 2026-12-23), 2.3 build 10
   (D.S. and D.C., #48; Spanish and French, #67; text size, #66; #70;
   2026-10-28), 2.2 build 8 (hand claps, #55, 2026-10-26), 2.1 build 7
-  (#51) and 2.0 build 4 (#7, 2026-10-24). The next build is 14. Each next
+  (#51) and 2.0 build 4 (#7, 2026-10-24). 2.6 is being filled on `feat/ios-2.6`; build 16 is its latest. Each next
   version goes through the same steps. The submit steps and what went wrong on the way are in
   `ios/README.md` under "Submitting to the App Store". The App Store
   screenshots show the sample chart; remake them with `store-shots.sh`,
   `compose-store-shots.py` (the headlines) and `upload-store-shots.py` if the
   chart or the note check screen changes. A released version's screenshots
   are locked, so new ones ride a new version.
+- **Valve Blitz and Name It are on the Drill tab** (#117, `Model/NoteGame.swift`,
+  `Views/GameView.swift`): the `?play` preview's two games that need no
+  microphone, with its star scores. The clock starts on the first tap, a round
+  left early is not kept, and the games borrow the drill's `TonePlayer`.
+  Scores and streak are `mello-games`. Levels, goals and horn colors wait for
+  Scale Run (#97). Logs `[PLAY]`.
+- **The launch screen is `UILaunchScreen` in `Mellophone/Info.plist`** (#116), the app's own background. The generated one is empty, which iOS draws white.
+- **The screen is held on through `ScreenAwake` only** (#111), while a chart or
+  the note check is open or a scale plays, never for the metronome. Do not
+  set `isIdleTimerDisabled` anywhere else.
+- **Apple's rating box is asked for in one place** (`ReviewPrompt`, #101):
+  after three good moments (a note confirmed, a chart played to its end) on
+  two different days, once a version, 120 days apart, and only from the
+  `onDismiss` of the tuner, a chart or a scale's note check. Never on launch
+  and never over a chart or the microphone. Logs `[REVIEW]`.
 - **The share card shares TEXT, never a `URL`** (#101,
   `TrainerView.shareCard`): the share sheet fetches a URL's preview over the
   network, and this app makes no requests. Logs `[SHARE]`.
@@ -401,15 +425,16 @@ are taken and a sixth becomes a "More" list.
   note in the sample chart on his iPhone, played two notes, and it called
   both (#22). On 2026-10-13 he tuned a trumpet with the tuner, 27 notes
   confirmed (#32). Still not reported from a phone: "Hear it" through the speaker
-  while the session records, and playback after the sheet closes. There is no
-  stall watchdog on `PartPlayer`, so a part playing through a screen lock is
-  untested.
+  while the session records, and playback after the sheet closes. `PartPlayer`
+  repairs a stall since #111, proved by pausing the engine and not yet by
+  locking a real phone.
 - Preferences: `mello-part-tempo` (40 to 220, default 100, for charts that
   print no tempo),
   `mello-part-count-in`, `mello-part-view` (`music` or `names`) and
   `mello-card-lines` (2 to 4, default 4). Debug launch args: `-openChart <path>`, `-partFrom <bar>`,
   `-autoPlayPart YES`, `-tapNote <n>`, `-checkNote <n>`, `-listenFake <Hz>`,
-  `-tune YES` with `-tuneNote <n>` for the tuner, `-checkHeight <points>`, and
+  `-tune YES` with `-tuneNote <n>` for the tuner, `-startScale <name>` with
+  `-scaleNote <n>` for a scale and the check on its note, `-checkHeight <points>`, and
   `-partView music|names`.
 
 ### Measuring the score reader against a real chart
@@ -425,4 +450,4 @@ reading. Sam's charts are copyrighted and never go in git.
 
 ### Divergences from the web version
 
-Deliberate, and listed in `ios/README.md` with reasons. The notable one: the drill's text field becomes a tap grid, because typing "Bb4" on a phone keyboard while holding a horn is the wrong input for the situation.
+Deliberate, and listed in `ios/README.md` with reasons. The notable one: the drill has no text field, because typing "Bb4" on a phone keyboard while holding a horn is the wrong input for the situation (the website keeps one for a computer).

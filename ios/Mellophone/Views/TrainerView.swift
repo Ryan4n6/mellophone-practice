@@ -1,9 +1,11 @@
+import StoreKit
 import SwiftUI
 
 /// The Trainer tab: a note on the staff, what it is, and how to play it.
 struct TrainerView: View {
     @EnvironmentObject private var prefs: Preferences
     @EnvironmentObject private var metronome: Metronome
+    @Environment(\.requestReview) private var requestReview
     @StateObject private var model = TrainerModel()
     /// The notes the tuner is open on. Nil when it is closed.
     @State private var tuning: Tuning?
@@ -65,7 +67,7 @@ struct TrainerView: View {
             }
             #endif
         }
-        .sheet(item: $tuning) { tuning in
+        .sheet(item: $tuning, onDismiss: { ReviewPrompt.shared.ask(requestReview, after: "tuner") }) { tuning in
             NoteCheckView(targets: tuning.targets, tone: model.referenceTone, startingAt: tuning.first,
                           retarget: NoteCheckTarget.tuning(for:))
                 .environmentObject(prefs)

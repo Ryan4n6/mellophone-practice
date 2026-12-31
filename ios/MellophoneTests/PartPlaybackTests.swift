@@ -405,6 +405,43 @@ final class PartPlayerTests: XCTestCase {
         XCTAssertFalse(player.isPlaying)
     }
 
+    // MARK: - Stalls (#111)
+
+    /// The engine stops rendering under a run, which is what a locked phone
+    /// did to the metronome. The part goes on from the bars it was in, and
+    /// reaches its end.
+    func testAPartGoesOnAfterTheEngineStopsUnderIt() throws {
+        let player = PartPlayer()
+        // Bars of two seconds, so chunks of four and a seam at bar 3.
+        player.play(try timeline(bpm: 120), countIn: false, loop: false, volume: 0.1)
+        let reached = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in player.currentMeasure == 3 }, object: nil)
+        wait(for: [reached], timeout: 20)
+        AudioEngineHost.shared.engine.pause()
+
+        let repaired = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in player.repairs == 1 }, object: nil)
+        wait(for: [repaired], timeout: 10)
+        XCTAssertTrue(player.isPlaying)
+        XCTAssertTrue(AudioEngineHost.shared.engine.isRunning)
+        XCTAssertGreaterThanOrEqual(player.currentMeasure ?? 0, 3, "went back to the top instead of going on")
+
+        let finished = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in player.finishedRuns == 1 }, object: nil)
+        wait(for: [finished], timeout: 20)
+        XCTAssertFalse(player.isPlaying)
+        XCTAssertEqual(player.repairs, 1, "one stall is one rebuild")
+    }
+
+    /// A stopped player is not a stalled one.
+    func testStoppingIsNotAStall() throws {
+        let player = PartPlayer()
+        player.play(try timeline(), countIn: false, loop: true, volume: 0.1)
+        RunLoop.main.run(until: Date().addingTimeInterval(1.5))
+        player.stop()
+        RunLoop.main.run(until: Date().addingTimeInterval(1.5))
+        XCTAssertEqual(player.repairs, 0)
+        XCTAssertFalse(player.isPlaying)
+        XCTAssertEqual(player.finishedRuns, 0, "stopping is not finishing")
+    }
+
     // MARK: - What actually comes out of the engine
 
     /// Everything the engine's mixer puts out, recorded as it plays.

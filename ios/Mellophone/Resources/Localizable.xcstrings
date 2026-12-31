@@ -1265,6 +1265,22 @@
         }
       }
     },
+    "A short climb by half steps and back down. Loop it until every finger change is as even as the one before it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una subida corta por semitonos y de vuelta. Repítela hasta que cada cambio de dedos salga tan parejo como el anterior."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une courte montée par demi-tons, puis la descente. Reprends-la en boucle jusqu'à ce que chaque changement de doigts soit aussi régulier que le précédent."
+          }
+        }
+      }
+    },
     "A sousaphone is fingered the same. With a fourth valve, play 4 for low F and C, and 2+4 for low E and B.": {
       "localizations": {
         "es": {
@@ -1633,6 +1649,22 @@
         }
       }
     },
+    "Chromatic": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cromáticas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chromatiques"
+          }
+        }
+      }
+    },
     "Chromatic (1 octave)": {
       "localizations": {
         "es": {
@@ -1645,6 +1677,86 @@
           "stringUnit": {
             "state": "translated",
             "value": "Chromatique (1 octave)"
+          }
+        }
+      }
+    },
+    "Chromatic (1 octave, higher)": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cromática (1 octava, más aguda)"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chromatique (1 octave, plus haut)"
+          }
+        }
+      }
+    },
+    "Chromatic Exercise 1": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ejercicio cromático 1"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exercice chromatique 1"
+          }
+        }
+      }
+    },
+    "Chromatic Exercise 2": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ejercicio cromático 2"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exercice chromatique 2"
+          }
+        }
+      }
+    },
+    "Chromatic Exercise 3": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ejercicio cromático 3"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exercice chromatique 3"
+          }
+        }
+      }
+    },
+    "Chromatic Exercise 4": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ejercicio cromático 4"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exercice chromatique 4"
           }
         }
       }
@@ -1677,6 +1789,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Effacer le journal"
+          }
+        }
+      }
+    },
+    "Clear every session? This cannot be undone.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Borrar todas las sesiones? No se puede deshacer."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Effacer toutes les séances ? C'est définitif."
           }
         }
       }
@@ -1859,18 +1987,18 @@
         }
       }
     },
-    "Decrease tempo 5 BPM": {
+    "Decrease tempo 1 BPM": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bajar el tempo 5 BPM"
+            "value": "Bajar el tempo 1 BPM"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Baisser le tempo de 5 BPM"
+            "value": "Baisser le tempo de 1 BPM"
           }
         }
       }
@@ -2211,6 +2339,38 @@
         }
       }
     },
+    "Five flats. Only two notes in it are plain, so read the key signature before you start.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cinco bemoles. Solo dos notas quedan naturales, así que lee la armadura antes de empezar."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cinq bémols. Seules deux notes restent naturelles, alors lis l'armure avant de commencer."
+          }
+        }
+      }
+    },
+    "Five sharps, so nearly every note is one. Slow and right beats fast and wrong.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cinco sostenidos, así que casi todas las notas llevan uno. Lento y bien vale más que rápido y mal."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cinq dièses, donc presque toutes les notes en portent un. Lent et juste vaut mieux que rapide et faux."
+          }
+        }
+      }
+    },
     "Flat": {
       "localizations": {
         "es": {
@@ -2255,6 +2415,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pour les parties en clé de sol : se lit comme une trompette. Pour les parties en clé de fa, choisis Euphonium clé de fa. Avec un quatrième piston, 4 remplace 1+3 et 2+4 remplace 1+2+3."
+          }
+        }
+      }
+    },
+    "Four flats, and it starts low. Take a real breath and keep the bottom notes from going fuzzy.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuatro bemoles, y empieza en lo grave. Respira de verdad y no dejes que las notas de abajo salgan borrosas."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quatre bémols, et elle commence dans le grave. Prends une vraie respiration et ne laisse pas les notes du bas devenir floues."
+          }
+        }
+      }
+    },
+    "Four sharps. The top half is where people guess. Play it slowly enough that you never have to.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuatro sostenidos. En la mitad de arriba es donde la gente adivina. Tócala tan despacio que nunca tengas que hacerlo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quatre dièses. C'est dans la moitié du haut que l'on devine. Joue-la assez lentement pour ne jamais avoir à le faire."
           }
         }
       }
@@ -2579,18 +2771,18 @@
         }
       }
     },
-    "Increase tempo 5 BPM": {
+    "Increase tempo 1 BPM": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Subir el tempo 5 BPM"
+            "value": "Subir el tempo 1 BPM"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Monter le tempo de 5 BPM"
+            "value": "Monter le tempo de 1 BPM"
           }
         }
       }
@@ -2771,6 +2963,22 @@
         }
       }
     },
+    "Lip slurs and long tones": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Flexibilidad y notas largas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Souplesses et sons filés"
+          }
+        }
+      }
+    },
     "Listen": {
       "localizations": {
         "es": {
@@ -2863,6 +3071,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Grave"
+          }
+        }
+      }
+    },
+    "Major scales": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escalas mayores"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gammes majeures"
           }
         }
       }
@@ -3123,6 +3347,413 @@
         }
       }
     },
+    "Beat the clock": {
+      "comment": "Heading over the two timed games",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contra el reloj"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contre la montre"
+          }
+        }
+      }
+    },
+    "Valve Blitz": {
+      "comment": "Name of a game: press the valves for the note shown",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pistones exprés"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pistons express"
+          }
+        }
+      }
+    },
+    "Name It": {
+      "comment": "Name of a game: tap the name of the note shown",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Qué nota es?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quelle note ?"
+          }
+        }
+      }
+    },
+    "Press the right valves": {
+      "comment": "What to do in Valve Blitz",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Presiona los pistones correctos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Appuie sur les bons pistons"
+          }
+        }
+      }
+    },
+    "Read the note, tap its name": {
+      "comment": "What to do in Name It",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lee la nota y elige su nombre"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lis la note, choisis son nom"
+          }
+        }
+      }
+    },
+    "Best %lld": {
+      "comment": "The best score so far in a game",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Récord: %lld"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Record : %lld"
+          }
+        }
+      }
+    },
+    "Blow": {
+      "comment": "Button that plays the valves pressed, as air does on a horn",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sopla"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Souffle"
+          }
+        }
+      }
+    },
+    "Score": {
+      "comment": "Right answers so far in a game",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puntos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Score"
+          }
+        }
+      }
+    },
+    "In a row": {
+      "comment": "Right answers in a row in a game",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seguidas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "D'affilée"
+          }
+        }
+      }
+    },
+    "The clock starts on your first tap": {
+      "comment": "Shown before a timed game begins",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El reloj empieza cuando toques la pantalla"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le chrono démarre dès que tu touches l'écran"
+          }
+        }
+      }
+    },
+    "New best!": {
+      "comment": "A game's score beat the best so far",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¡Nuevo récord!"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nouveau record !"
+          }
+        }
+      }
+    },
+    "Next star at %lld": {
+      "comment": "The score that wins the next star",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Próxima estrella: %lld"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prochaine étoile : %lld"
+          }
+        }
+      }
+    },
+    "Play again": {
+      "comment": "Starts another round of a game",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jugar otra vez"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rejouer"
+          }
+        }
+      }
+    },
+    "Close the game": {
+      "comment": "VoiceOver, the X on a game",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cerrar el juego"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fermer le jeu"
+          }
+        }
+      }
+    },
+    "Stars: %lld of 3": {
+      "comment": "VoiceOver, stars won in a game",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estrellas: %lld de 3"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Étoiles : %lld sur 3"
+          }
+        }
+      }
+    },
+    "Seconds left: %lld": {
+      "comment": "VoiceOver, a game's clock",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Segundos restantes: %lld"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Secondes restantes : %lld"
+          }
+        }
+      }
+    },
+    "Valve %lld": {
+      "comment": "VoiceOver, a valve in a game",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pistón %lld"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Piston %lld"
+          }
+        }
+      }
+    },
+    "%lld day streak": {
+      "comment": "Days in a row with a game played",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld day streak"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld day streak"
+                }
+              }
+            }
+          }
+        },
+        "es": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld día seguido"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld días seguidos"
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld jour d'affilée"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld jours d'affilée"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld right": {
+      "comment": "Right answers in a finished game",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld right"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld right"
+                }
+              }
+            }
+          }
+        },
+        "es": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld correcta"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld correctas"
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld juste"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld justes"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Note names": {
       "localizations": {
         "es": {
@@ -3151,6 +3782,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Rien entendu"
+          }
+        }
+      }
+    },
+    "One sharp. It starts down low, so keep the air moving and the bottom notes full.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un sostenido. Empieza en lo grave, así que no dejes de soplar y mantén llenas las notas de abajo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un dièse. Elle commence dans le grave, alors garde l'air en mouvement et les notes du bas bien pleines."
           }
         }
       }
@@ -3731,6 +4378,22 @@
         }
       }
     },
+    "Six sharps. Band books print it twice, once with sharps and once with flats: the same notes, the same fingers, two names.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seis sostenidos. Los métodos de banda la traen dos veces, una con sostenidos y otra con bemoles: las mismas notas, los mismos dedos, dos nombres."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Six dièses. Les méthodes d'orchestre l'impriment deux fois, une avec des dièses et une avec des bémols : les mêmes notes, les mêmes doigts, deux noms."
+          }
+        }
+      }
+    },
     "SPEED": {
       "localizations": {
         "es": {
@@ -4147,6 +4810,22 @@
         }
       }
     },
+    "Tap a note to hear it, hold it to check yourself.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toca una nota para oírla y mantenla presionada para ver si la tocas bien."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Touche une note pour l'entendre, maintiens-la pour vérifier si tu la joues juste."
+          }
+        }
+      }
+    },
     "Tap a note to hear it, hold it to check yourself. Tap a bar number to start there, hold it to end there.": {
       "localizations": {
         "es": {
@@ -4179,6 +4858,22 @@
         }
       }
     },
+    "Tap a note to hear it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toca una nota para oírla."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Touche une note pour l'entendre."
+          }
+        }
+      }
+    },
     "Tap the bar number to start here, hold it to end here": {
       "localizations": {
         "es": {
@@ -4191,6 +4886,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Touche le numéro de mesure pour commencer ici, maintiens-le pour finir ici"
+          }
+        }
+      }
+    },
+    "Tap tempo": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Marcar tempo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Taper le tempo"
           }
         }
       }
@@ -4319,6 +5030,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Le D.S. de la mesure %lld n'est pas joué : aucun signe n'a été trouvé sur la page pour y revenir. Suis-le sur la partition."
+          }
+        }
+      }
+    },
+    "The same climb started a fourth higher, so the top of it is the part of your horn that takes real air.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La misma subida empezando una cuarta más arriba, así que su parte alta es la zona del instrumento que pide aire de verdad."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La même montée commencée une quarte plus haut : son sommet est la partie de ton instrument qui demande vraiment de l'air."
           }
         }
       }
@@ -4527,6 +5254,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Elle est retirée de l'app. Le fichier d'origine n'est pas touché."
+          }
+        }
+      }
+    },
+    "Three sharps. This is where the fingerings stop being the easy ones, so take it slowly at first.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tres sostenidos. Aquí las digitaciones dejan de ser las fáciles, así que al principio tócala despacio."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trois dièses. C'est ici que les doigtés cessent d'être les plus faciles, alors joue-la lentement au début."
           }
         }
       }
@@ -4783,6 +5526,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Allume le micro tant que l'accordeur est ouvert"
+          }
+        }
+      }
+    },
+    "Two sharps. It sits in the middle of your horn, where your sound is best, so listen to it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dos sostenidos. Queda en el centro de tu instrumento, donde mejor suenas, así que escúchate."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deux dièses. Elle se trouve au milieu de ton instrument, là où ton son est le plus beau, alors écoute-le."
           }
         }
       }
@@ -5263,6 +6022,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "ton tuba"
+          }
+        }
+      }
+    },
+    "Last 7 days: %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Últimos 7 días: %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "7 derniers jours : %@"
           }
         }
       }

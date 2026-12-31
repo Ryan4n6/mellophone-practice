@@ -13,6 +13,7 @@ final class Preferences: ObservableObject {
         static let rangeLow = "mello-range-low"
         static let rangeHigh = "mello-range-high"
         static let scaleSpeed = "mello-scale-speed"
+        static let scaleLoop = "mello-scale-loop"
         static let volume = "mello-volume"
         static let practiceLog = "mello-practice-log"
         static let instrument = "mello-instrument"
@@ -81,6 +82,12 @@ final class Preferences: ObservableObject {
         didSet { defaults.set(scaleSpeed, forKey: Key.scaleSpeed) }
     }
 
+    /// Whether a scale starts again when it ends (#110). Off until asked for:
+    /// four of the exercises say to loop them and the rest are played once.
+    @Published var scaleLoop: Bool {
+        didSet { defaults.set(scaleLoop, forKey: Key.scaleLoop) }
+    }
+
     /// Beats per minute for an imported part that prints no tempo the reader
     /// can read.
     ///
@@ -144,6 +151,7 @@ final class Preferences: ObservableObject {
         volume = storedVolume ?? 0.25
         let storedSpeed = defaults.object(forKey: Key.scaleSpeed) as? Int
         scaleSpeed = storedSpeed ?? 500
+        scaleLoop = defaults.bool(forKey: Key.scaleLoop)
         // 100 and not a march tempo: this is for learning a part, and a part
         // is learned under tempo first.
         let storedTempo = defaults.object(forKey: Key.partTempo) as? Int

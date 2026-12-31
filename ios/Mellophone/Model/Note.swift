@@ -71,6 +71,40 @@ extension Note {
         all.first { $0.name == name }
     }
 
+    /// The note as the page SPELLS it, for drawing and naming (#90).
+    ///
+    /// The table has one row per spelling a student picks from, and no G#, D#
+    /// or A# in any octave, so a written G#4 was drawn as the Ab4 row it is
+    /// filed under: the right sound on the wrong line. Where a note sits on
+    /// the staff is arithmetic (one step per letter, C6 = 0), so a spelling
+    /// with no row is worked out here and the table stays as it is; adding
+    /// the rows would put every black key in the drill and the pickers twice.
+    ///
+    /// The pitch is the table's, so this is nil for a note no horn here plays.
+    /// `index.html` has the same function under the same name.
+    static func spelled(_ name: String) -> Note? {
+        if let row = named(name) { return row }
+        guard let midi = midiNumber(name),
+              let sound = all.first(where: { midiNumber($0.name) == midi }),
+              let match = name.firstMatch(of: /^([A-G])([b#]?)(\d)$/),
+              let letter = letters.firstIndex(of: String(match.1)), let octave = Int(match.3),
+              let accidental = Accidental(rawValue: String(match.2)) else { return nil }
+        return Note(name: name, frequency: sound.frequency,
+                    staffPosition: (42 - (octave * 7 + letter)) * 10,
+                    fingering: sound.fingering, accidental: accidental)
+    }
+
+    private static let letters = ["C", "D", "E", "F", "G", "A", "B"]
+
+    /// Semitones up from C-1, for any spelling: Cb4 is B3 and E#4 is F4. The
+    /// octave number belongs to the letter.
+    static func midiNumber(_ name: String) -> Int? {
+        guard let match = name.firstMatch(of: /^([A-G])([b#]?)(\d)$/),
+              let letter = letters.firstIndex(of: String(match.1)), let octave = Int(match.3) else { return nil }
+        let bend = match.2 == "#" ? 1 : match.2 == "b" ? -1 : 0
+        return [0, 2, 4, 5, 7, 9, 11][letter] + bend + 12 * (octave + 1)
+    }
+
     /// Every spelling that sounds at this pitch, including this one.
     var enharmonics: [Note] {
         Note.all.filter { $0.frequency == frequency }

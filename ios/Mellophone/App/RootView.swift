@@ -104,6 +104,8 @@ struct PageScaffold<Content: View>: View {
                                 .foregroundStyle(Theme.textDim)
                         }
                     }
+                    // Two lines at a large text size, and still centered.
+                    .multilineTextAlignment(.center)
 
                     content()
                 }

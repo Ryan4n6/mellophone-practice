@@ -94,6 +94,11 @@ const MEASURE = `(() => {
           const naming = await chrome.evaluate(MEASURE);
           check(naming.page <= width, `${where}: the chart naming row fits`, `page ${naming.page} wide; ${naming.offenders.join(', ')}`);
           await chrome.evaluate(`document.getElementById('chartNaming').hidden = true; true`);
+          // An open scale: twenty-two chips and three buttons in a row (#110).
+          await chrome.evaluate(`selectScale(7); true`);
+          await sleep(80);
+          const scale = await chrome.evaluate(MEASURE);
+          check(scale.page <= width, `${where}: an open scale fits`, `page ${scale.page} wide; ${scale.offenders.join(', ')}`);
           await chrome.evaluate(`document.querySelectorAll('.tab')[0].click(); document.querySelector('.tune-btn').click(); true`);
           await sleep(200);
           const m = await chrome.evaluate(MEASURE);

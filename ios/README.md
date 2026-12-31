@@ -233,6 +233,10 @@ Being findable is the point of #7, so it stays. To hold a release instead, PATCH
 
 ### Getting a build to a TestFlight tester
 
+The version has to exist in App Store Connect first, or `testflight.sh` stops at step
+1 (2.6 did, 2026-12-30). `POST /v1/appStoreVersions` with the `versionString` and
+`releaseType` `AFTER_APPROVAL` makes a private draft and submits nothing.
+
 `scripts/testflight.sh` only uploads. A build nobody was given is a build
 nobody sees: the one group, "Preview", is internal and does NOT get every
 build on its own (`hasAccessToAllBuilds` is false). After the upload reports
@@ -290,8 +294,28 @@ locales, because the listing said a photo is not read and named four horns;
 the review notes gained "NEW IN 2.4: A PHOTO OF THE PAGE". The screenshots
 were not retaken and none shows a photo or a tuba (#101).
 
+**2.6 (build 14)** carries the twelve keys and the chromatic lines (#93), loop and
+tap and hold on a scale's notes (#110), sharps drawn as sharps (#90), a screen that
+stays on while a chart is open (#111) and the rating
+box (#101, `ReviewPrompt`). Apple shows that box at most three times a year, never
+says whether it did, and shows nothing at all in a TestFlight build, so "it did not
+come up" on a phone is not a bug report until the store build is out.
+Build 15 adds the polish found by looking at every screen on 2026-12-31:
+
+- **Metronome** (#114): "Tap tempo" (`Audio/TapTempo.swift`, the average of up to
+  six taps; a two second gap or a gap 30 percent off the ones before starts
+  over), steps of one that run while held, and the tempo and meter kept.
+- **Timer and log** (#113): a run is kept (`mello-timer-banked`,
+  `mello-timer-started`), so an app iOS dropped comes back to the time; one left
+  going over four hours is dropped. Clear Log asks. "Last 7 days" over the list.
+- **Drill** (#115): the staff first, answers in even columns, the right one green
+  and a wrong tap red. A range moved on the Trainer replaces a question it no
+  longer holds.
+- **Launch** (#116): `UILaunchScreen` in `Info.plist` names `LaunchBackground`.
+  The generated launch screen was an empty dictionary, which iOS draws white.
+
 **2.5 (build 13) is the store screenshots and a share card** (#101).
-Submitted on 2026-12-23 (submission `66104bf8`), release on approval.
+Submitted on 2026-12-23 (submission `66104bf8`), released the same day at 21:30Z.
 Screenshots of a released version are locked, so new ones need a new version
 and a new version needs a build. Six portrait shots with a headline each, in
 English, Spanish and French, replaced a set that led with one sideways screen
@@ -642,6 +666,20 @@ overwriting would chop it off mid-decay. The buffer is scaled back if the sum
 pushes past full scale; clipping a scale run is far more audible than it being
 slightly quieter.
 
+**Looped, the run is padded to a whole interval per note** (#110). A run ends when
+its last note does, a tenth of a note before the next would start, so looped as it
+was every time round would come in early. `ScalePlayer.padded` adds the silence and
+the buffer is scheduled with `.loops`; the highlight is the same clock, modulo the
+note count. Each run has a number, because a stopped run's buffer calls back on the
+main queue after the next one may have started.
+
+**Twenty-three lines since #93**, in three parts (`ScaleGroup`). The detail still
+opens under the row, and a tap scrolls the row to the top, because the detail that
+closes above it is taller than a phone. A tap on a note sounds it at the scale's own
+(written) pitch; a hold opens the note check, which listens for what the horn
+SOUNDS, as it does everywhere. A lip slur's notes can only be tapped: the check
+shows the chart's valves and the slur holds others.
+
 ## Charts play a few bars at a time
 
 A student can bring in the PDF of their own part (Scales tab, "Your Charts"),
@@ -931,8 +969,19 @@ that folder shipped with the app.
 **Not verified by listening on a phone yet.** Everything above is tests plus the
 simulator, which shows the highlight following and logs what was scheduled, and
 cannot tell you how it sounds on a speaker or what happens when the screen
-locks mid-part. `PartPlayer` has no stall watchdog like the metronome's. It
-stops itself on a route change and that is all.
+locks mid-part.
+
+**The screen stays on, and a stall is repaired** (#111). `ScreenAwake` holds the
+screen while a chart or the note check is open and while a scale plays, because a
+phone locks 30 seconds after the last touch and a horn takes both hands. A hold runs
+out after 20 minutes with nothing happening; a playing chart renews it every bar. The
+metronome does not hold it: that one is made for a pocket. For a phone locked by hand,
+`PartPlayer.hasStalled` watches the only honest signal, the player's own clock, and
+after a second of it standing still rebuilds the graph the way the metronome does and
+goes on from the start of the bars it stopped in. Three rebuilds with no progress
+stops the part. A test pauses the engine under a run to prove the repair; what a
+locked phone really does to a part has not been seen. Logs `[AWAKE]` and
+`[PART] STALLED`.
 
 Debug launch arguments, in the pattern of `-startScale`:
 
@@ -1168,6 +1217,32 @@ header of a chart and in the header of the note check and tuner.
 
 **Not verified:** on a phone. Looked at in the simulator only, and the menu
 itself cannot be opened from a script.
+
+## Two games on the Drill tab (#117)
+
+Valve Blitz (press the valves for the note, then Blow) and Name It (tap one of
+four names), sixty seconds each. The website's `?play` preview (#95) is the
+specification: stars at 8, 18 and 30. `Model/NoteGame.swift` is the rules and
+the scores, `Views/GameView.swift` the screen.
+
+- **They open from a card on the Drill tab**, not a tab of their own: a sixth
+  tab becomes a "More" list.
+- **The clock starts on the first tap**, not when the screen opens. The website
+  starts at once.
+- **A round that does not reach its end is not kept**: closing it, changing the
+  horn, or leaving the app.
+- **Buttons act when the finger lands** (`onTouchDown`), because a `Button`
+  waits for the lift. It hangs on a `@GestureState`, which the system puts back
+  when a touch is cancelled; a flag cleared in `onEnded` would leave a valve
+  dead.
+- **The games borrow the drill's `TonePlayer`.** A player node stays on the
+  shared engine for good, so a new one a round would pile up.
+- The streak counts the student's own calendar days, and a round with nothing
+  right is not a day.
+- Not here yet: Scale Run, levels, daily goals and horn colors (#97).
+
+Debug: `-startTab drill -openGame blitz` (or `name`), and `-gameScore 21` for the
+result screen. Checked by `NoteGameTests`.
 
 ## A chart sounds like the horn (#24)
 
@@ -2076,14 +2151,13 @@ over is a conscious decision with a reason.
   (the website's port is on homr's 396, the app's on 617), so the same photo
   can read a little differently in each.
 
-- **The drill's text field becomes a tap grid** (#5). Typing "Bb4" on a phone
-  keyboard while holding a mellophone is the wrong input for the situation. Same
-  question, same scoring, same enharmonic acceptance, one hand.
+- **The drill has no text field** (#5). Typing "Bb4" on a phone keyboard while
+  holding a mellophone is the wrong input for the situation. The website has the
+  same grid of answers since #115 and keeps typing where there is a mouse.
 - **The fingering chart is a section of the Trainer tab**, not a permanently
   visible block below every panel. iOS collapses a sixth tab into a "More" list,
   which is worse than a scroll.
 - **The staff maths is corrected**, per issue #8 and the section above.
-- **The drill answers by tap grid**, not a text field. See below.
 - **`mello-scale-speed` persists.** It did here first; the web version wrote
   it and never read it back until #56 fixed it there too.
 - **Charts are on both since #58.** The web version runs a port of this
