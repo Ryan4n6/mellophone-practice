@@ -3,12 +3,14 @@ import SwiftUI
 struct DrillView: View {
     @EnvironmentObject private var prefs: Preferences
     @StateObject private var model = DrillModel()
+    /// Room for "Sol♯4" at the default size, growing with the text.
+    @ScaledMetric(relativeTo: .footnote) private var answerWidth: CGFloat = 50
 
     var body: some View {
         PageScaffold(title: "Note Recognition Drill", subtitle: "See a note, name it") {
             VStack(spacing: 16) {
-                options
-                stats
+                // The question first (#115). It was under the switches and the
+                // score, half way down the screen.
                 StaffView(note: model.question, clef: prefs.instrument.clef)
                 feedback
                 answerGrid
@@ -24,6 +26,8 @@ struct DrillView: View {
                         .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
                 }
                 .buttonStyle(.plain)
+                stats
+                options
             }
             .card()
 
@@ -45,7 +49,10 @@ struct DrillView: View {
             .buttonStyle(.plain)
         }
         .onAppear { model.bind(prefs) }
-        .onChange(of: prefs.instrument) { _, _ in model.hornChanged() }
+        .onChange(of: prefs.instrument) { _, _ in model.answersChanged() }
+        // The answers are the practice range, so a range moved on the Trainer
+        // could leave a question here with no right answer to tap (#115).
+        .onChange(of: prefs.range.map(\.name)) { _, _ in model.answersChanged() }
     }
 
     private var options: some View {
@@ -107,29 +114,39 @@ struct DrillView: View {
             .animation(.easeOut(duration: 0.12), value: model.feedback)
     }
 
-    /// The deliberate divergence from the web version.
-    ///
-    /// There, you type "Bb4" into a text field. On a phone, while holding a
-    /// mellophone, that is the wrong input device for the situation: it costs a
-    /// keyboard, two hands and a shifted layout to answer a question that should
-    /// take one thumb. Same question, same scoring, same enharmonic acceptance.
+    /// The right answer goes green and a wrong tap red while the result shows.
+    private func background(of note: Note) -> Color {
+        switch model.mark(on: note) {
+        case true: return Theme.green
+        case false: return Theme.red
+        case nil: return Theme.surface
+        }
+    }
+
+    /// A tap, not a keyboard: typing "Bb4" with a horn in the other hand costs
+    /// two hands and a shifted layout. The website has the same grid since #115
+    /// and keeps typing for a computer.
     private var answerGrid: some View {
-        FlowLayout(spacing: 6) {
+        // Even columns, so an answer is where the eye left it (#115).
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: answerWidth), spacing: 6)], spacing: 6) {
             ForEach(model.answerChoices) { note in
                 Button {
                     model.answer(note)
                 } label: {
                     Text(prefs.noteNaming.show(note.name))
                         .scaledFont(13, .semibold)
-                        .foregroundStyle(Theme.text)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 6).frame(minHeight: 38)
-                        .background(Theme.surface)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .foregroundStyle(model.mark(on: note) == nil ? Theme.text : Color.black)
+                        .padding(.horizontal, 2)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 6).frame(minHeight: 44)
+                        .background(background(of: note))
                         .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
                 }
                 .buttonStyle(.plain)
                 .disabled(model.isShowingResult)
-                .opacity(model.isShowingResult ? 0.4 : 1)
+                .opacity(model.isShowingResult && model.mark(on: note) == nil ? 0.4 : 1)
             }
         }
     }
@@ -145,6 +162,8 @@ final class DrillModel: ObservableObject {
     /// True while a result is on screen and the next question is pending, so a
     /// fast tapper cannot answer the next note before seeing it.
     @Published private(set) var isShowingResult = false
+    /// What was tapped, while its result shows. Nil after a skip.
+    @Published private(set) var tapped: Note?
 
     @Published var includeSharps = true { didSet { nextQuestion() } }
     @Published var includeFlats = true { didSet { nextQuestion() } }
@@ -190,21 +209,26 @@ final class DrillModel: ObservableObject {
         nextQuestion(playSound: false)
     }
 
-    /// A question the new horn does not play is replaced, quietly (#72): a
+    /// While a result shows: true on the right answer, false on a wrong tap,
+    /// nil on everything else.
+    func mark(on note: Note) -> Bool? {
+        guard isShowingResult else { return nil }
+        if note.frequency == question.frequency { return true }
+        return note == tapped ? false : nil
+    }
+
+    /// A question that can no longer be tapped is replaced, quietly (#72): a
     /// mellophone's C5 asked on a tuba's bass staff is a note off its chart.
-    func hornChanged() {
+    func answersChanged() {
         guard !pool.contains(where: { $0.name == question.name }) else { return }
-        Log.ui.info("[DRILL] \(self.question.name, privacy: .public) is not on \(self.prefs?.instrument.rawValue ?? "nil", privacy: .public), asking another")
-        pendingAdvance?.cancel()
-        isShowingResult = false
-        feedback = nil
-        lastAnswerWasCorrect = nil
+        Log.ui.info("[DRILL] \(self.question.name, privacy: .public) is not among the answers on \(self.prefs?.instrument.rawValue ?? "nil", privacy: .public) now, asking another")
         nextQuestion(playSound: false)
     }
 
     func answer(_ note: Note) {
         guard !isShowingResult else { return }
         total += 1
+        tapped = note
 
         // Enharmonic answers count, same rule as the web version: anything that
         // sounds at the same pitch is the same note, however it is spelled.
@@ -236,8 +260,6 @@ final class DrillModel: ObservableObject {
         correct = 0
         total = 0
         streak = 0
-        feedback = nil
-        lastAnswerWasCorrect = nil
         nextQuestion()
     }
 
@@ -245,9 +267,6 @@ final class DrillModel: ObservableObject {
         isShowingResult = true
         pendingAdvance?.cancel()
         let work = DispatchWorkItem { [weak self] in
-            self?.isShowingResult = false
-            self?.feedback = nil
-            self?.lastAnswerWasCorrect = nil
             self?.nextQuestion()
         }
         pendingAdvance = work
@@ -255,6 +274,13 @@ final class DrillModel: ObservableObject {
     }
 
     private func nextQuestion(playSound: Bool = true) {
+        // Asked early (a switch flipped, Reset) while a result is still up: the
+        // question on its way must not come and take this one's place (#115).
+        pendingAdvance?.cancel()
+        isShowingResult = false
+        feedback = nil
+        lastAnswerWasCorrect = nil
+        tapped = nil
         let choices = pool
         guard !choices.isEmpty else { return }
         var next = question

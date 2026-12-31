@@ -48,7 +48,7 @@ settings:
     #
     # This counter is global and monotonic. Never restart it on a marketing
     # version bump.
-    CURRENT_PROJECT_VERSION: "14"
+    CURRENT_PROJECT_VERSION: "15"
     # Swift 5 language mode deliberately, not Swift 6. The metronome writes to
     # shared state from the audio render thread and from a scheduler queue;
     # Swift 6 strict concurrency would demand actor isolation on paths that must
@@ -110,7 +110,9 @@ targets:
         # as they are: neither is user visible, and the bundle id is already
         # registered with Apple.
         INFOPLIST_KEY_CFBundleDisplayName: Honk It Up!
-        INFOPLIST_KEY_UILaunchScreen_Generation: "YES"
+        # The launch screen is in Mellophone/Info.plist, not generated here
+        # (#116): the generated one is an empty dictionary, which iOS draws in
+        # the phone's own background, plain white in front of a dark app.
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: "YES"
         INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents: "YES"
         # Portrait everywhere but the card view (#43), which turns the phone

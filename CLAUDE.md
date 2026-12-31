@@ -45,8 +45,9 @@ The web app has no build, no bundler and no package manager. It has one check sc
 - Check the languages: `node scripts/check-language.js` (#68). The note naming rule, the drill's Do Re Mi answers, every key the page asks for in both languages with its arguments, and every key shared with the iOS catalog holding the catalog's translation. Run it after adding any text to the page.
 - Check the horn drawings: `node scripts/check-glyphs.js` (#79). The website's `HORN_DRAWINGS` against `ios/Mellophone/Views/BrassGlyph.swift` and `Instrument.glyph`, read as text, number for number. Run it after touching a drawing on either side.
 - Check what search engines and link previews see: `node scripts/check-seo.js` (#83). The title, description, canonical, Open Graph and Twitter tags, the JSON-LD (the free web app and the free iOS app), `og-image.png` at 1200 x 630, `sitemap.xml`, and that the head still makes the page load nothing. `69b727d14809608d988288d897af67eb.txt` is the IndexNow key that lets Bing be told about a change; it is public by design.
+- Check the drill, tap tempo, timer and log: `node scripts/check-practice.js` (#113 to #116). The tap tempo and timer arithmetic on the same numbers `PracticePolishTests` uses, then the page in headless Chrome: one answer a question, time counted while the page was gone, Clear Log asks first, and the fingering chart beside the tab from 1000 wide. Fifteen seconds.
 - Check the Play preview's arithmetic: `node scripts/check-play.js` (#95). What counts as a note in a Scale Run on every key and horn (and that the page's written pitch counts for nothing on a mellophone), streaks, and that a goal pays once.
-- Those seven load the page's `<script>` with no DOM, so nothing at the top level of the script may touch `document` or `window`; listeners go in `init()`.
+- Those that say nothing about Chrome load the page's `<script>` with no DOM, so nothing at the top level of the script may touch `document` or `window`; listeners go in `init()`.
 - Check that it opens with no signal: `node scripts/check-offline.js` (#78). The one check that cannot run in node: it drives a real headless Chrome over the DevTools protocol against a local copy of the site, switches the server off, and expects the Trainer; then puts a new page on the server and expects the old one at once and the new one on the open after. About fifteen seconds. Run it after touching `sw.js`, the manifest or the page's `<head>`.
 - Check every screen fits a phone: `node scripts/check-layout.js` (#81). Each tab and the tuner at 320 and 375, in all three languages, on a treble and a bass horn, in headless Chrome, then as an iPhone for the app's card (#101); fails on a page wider than the phone. One element too wide makes a phone zoom the whole page out. A `<select>` is as wide as its longest option and a flex item will not shrink below its content without `min-width: 0`, so run it after adding a picker, a row of buttons or a translation. Both browser checks share `scripts/lib/chrome.js`.
 - Check the new address: `node scripts/check-edge.js` (#1), then `--live` after a deploy. The page is served at https://honkitup.themassfellers.com by `edge/worker.js` (and still at its first name, https://mellophone.themassfellers.com, which must never redirect either, #86), a Cloudflare Worker that passes every request through to the github.io copy, adds `no-transform` (without it Cloudflare's Bot Fight Mode injects a script that makes the page load something) and counts each request in Workers Analytics Engine (`honk_it_up_hits`: kind, path, country, language, crawler or not, which name; no IP, no user agent). The local run is the Worker's own code against the real GitHub Pages. Deploy it from `edge/` with `env -u CLOUDFLARE_API_TOKEN npx wrangler deploy`; it only changes when `edge/` does.
@@ -115,9 +116,13 @@ The page speaks English, Spanish and French, and every font size is in rem so th
 
 The page says the app exists: `#appPlug`, the last card on the page, a link to the App Store with no country in it. To an iPhone or iPad `placeAppPlug` puts it first, above the tabs, with "Not now", which keeps `mello-app-plug` = `later` and sends it back to the bottom for good. It is a link and loads nothing. The reason it is there: over 90 days the App Store counted 2 visitors sent by a web page while the site had about 80 opens a month, and Safari's own banner (the `apple-itunes-app` tag) shows in Safari only. There is no Google Analytics and there will not be: the page loads nothing, and the only count is the Worker's (`honk_it_up_hits`), which never sees a visit to the github.io address. Logs `[APP]`.
 
+### The drill, the icons and a wide window (#114 to #116)
+
+The drill is answered by tapping a grid of the practice range (`buildDrillAnswers`), as on iOS; the text field shows only where there is a mouse. `drillPending` means a result is showing and nothing else may answer. Whatever changes the range, the horn or the sharps and flats calls `refreshDrill`, so the note asked can always be tapped. `tapTempo` is `Audio/TapTempo.swift` line for line. Icons are the `<symbol>`s at the top of the body through `icon()` and `setButton()`, never emoji and never U+25B6, which is a blue box on some phones. From 1000 wide the fingering chart sits beside the tab and stays there (`@media (min-width: 1000px)`), except in the Play preview.
+
 ### Persistence
 
-`localStorage`, keys prefixed `mello-`: `mello-range-low`, `mello-range-high`, `mello-instrument`, `mello-scale-speed`, `mello-practice-log`, `mello-language` (`en`, `es`, `fr`; the browser's language until chosen), `mello-note-names` (`letters`, `solfege`, `solfegeFrench`, the iOS raw values) and `mello-note-names-chosen`, and `mello-app-plug` (`later` once "Not now" is tapped on the app's card, #101). `mello-instrument` holds the same raw values the iOS app uses (`mellophone`, `frenchHorn`, `trumpet`) and falls back to mellophone with a `[INSTRUMENT]` console error if it holds anything else. The practice log is a JSON array of `{date, seconds}`, newest first, capped at 50 entries. `mello-scale-loop` is `1` or `0`. `mello-scale-speed` is read back by `loadScaleSpeed` since #56; for years it was written and never read. `saveSession` silently ignores sessions under 10 seconds.
+`localStorage`, keys prefixed `mello-`: `mello-range-low`, `mello-range-high`, `mello-instrument`, `mello-scale-speed`, `mello-practice-log`, `mello-language` (`en`, `es`, `fr`; the browser's language until chosen), `mello-note-names` (`letters`, `solfege`, `solfegeFrench`, the iOS raw values) and `mello-note-names-chosen`, and `mello-app-plug` (`later` once "Not now" is tapped on the app's card, #101). `mello-instrument` holds the same raw values the iOS app uses (`mellophone`, `frenchHorn`, `trumpet`) and falls back to mellophone with a `[INSTRUMENT]` console error if it holds anything else. The practice log is a JSON array of `{date, seconds}`, newest first, capped at 50 entries. `mello-scale-loop` is `1` or `0`. `mello-metro-tempo` and `mello-metro-beats` are the metronome's last tempo and meter on both products (#114). `mello-timer` is a running or paused practice timer, `{banked, startedAt}` (iOS: `mello-timer-banked`, `mello-timer-started`): the timer counts from the wall clock, never from ticks, and a run left going over four hours is dropped (#113). A log entry also has `at`, a time in ms, since #113; older ones do not and are left out of "Last 7 days". `mello-scale-speed` is read back by `loadScaleSpeed` since #56; for years it was written and never read. `saveSession` does not log a session under 10 seconds, and says so.
 
 ## The iOS app (`ios/`)
 
@@ -391,13 +396,14 @@ are taken and a sixth becomes a "More" list.
   euphonium and bass clef charts, #72, #73; 2026-12-23), 2.3 build 10
   (D.S. and D.C., #48; Spanish and French, #67; text size, #66; #70;
   2026-10-28), 2.2 build 8 (hand claps, #55, 2026-10-26), 2.1 build 7
-  (#51) and 2.0 build 4 (#7, 2026-10-24). The next build is 14. Each next
+  (#51) and 2.0 build 4 (#7, 2026-10-24). 2.6 is being filled on `feat/ios-2.6`; build 15 is its latest. Each next
   version goes through the same steps. The submit steps and what went wrong on the way are in
   `ios/README.md` under "Submitting to the App Store". The App Store
   screenshots show the sample chart; remake them with `store-shots.sh`,
   `compose-store-shots.py` (the headlines) and `upload-store-shots.py` if the
   chart or the note check screen changes. A released version's screenshots
   are locked, so new ones ride a new version.
+- **The launch screen is `UILaunchScreen` in `Mellophone/Info.plist`** (#116), the app's own background. The generated one is empty, which iOS draws white.
 - **The screen is held on through `ScreenAwake` only** (#111), while a chart or
   the note check is open or a scale plays, never for the metronome. Do not
   set `isIdleTimerDisabled` anywhere else.
@@ -438,4 +444,4 @@ reading. Sam's charts are copyrighted and never go in git.
 
 ### Divergences from the web version
 
-Deliberate, and listed in `ios/README.md` with reasons. The notable one: the drill's text field becomes a tap grid, because typing "Bb4" on a phone keyboard while holding a horn is the wrong input for the situation.
+Deliberate, and listed in `ios/README.md` with reasons. The notable one: the drill has no text field, because typing "Bb4" on a phone keyboard while holding a horn is the wrong input for the situation (the website keeps one for a computer).

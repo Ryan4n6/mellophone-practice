@@ -19,7 +19,10 @@ struct MetronomeView: View {
                 tempoReadout
                 tempoControls
                 beatDots
-                transportButton
+                HStack(spacing: 10) {
+                    transportButton
+                    tapButton
+                }
                 section("Time Signature") { timeSignatureRow }
                 section("Presets") { presetRow }
                 hapticToggle
@@ -53,7 +56,7 @@ struct MetronomeView: View {
 
     private var tempoControls: some View {
         HStack(spacing: 12) {
-            stepButton("minus", delta: -5)
+            stepButton("minus", delta: -1)
             Slider(
                 value: Binding(
                     get: { Double(metronome.tempo) },
@@ -63,7 +66,7 @@ struct MetronomeView: View {
                 step: 1
             )
             .tint(Theme.gold)
-            stepButton("plus", delta: 5)
+            stepButton("plus", delta: 1)
         }
     }
 
@@ -79,9 +82,12 @@ struct MetronomeView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
         }
         .buttonStyle(.plain)
+        // By one, so 132 can be landed on, and it runs while it is held (#114).
+        .buttonRepeatBehavior(.enabled)
+        .controlTextCap()
         // 44x44 is Apple's minimum tap target, and this one gets hit with the
         // side of a thumb while the other hand is holding a horn.
-        .accessibilityLabel(delta > 0 ? "Increase tempo 5 BPM" : "Decrease tempo 5 BPM")
+        .accessibilityLabel(delta > 0 ? "Increase tempo 1 BPM" : "Decrease tempo 1 BPM")
     }
 
     private var beatDots: some View {
@@ -121,6 +127,22 @@ struct MetronomeView: View {
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
         .buttonStyle(.plain)
+    }
+
+    private var tapButton: some View {
+        Button {
+            metronome.tapTempo()
+        } label: {
+            Text("Tap tempo")
+                .scaledFont(16, .bold)
+                .foregroundStyle(Theme.text)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 6).padding(.horizontal, 8).frame(minHeight: 52)
+                .background(Theme.surface)
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .controlTextCap()
     }
 
     private var timeSignatureRow: some View {

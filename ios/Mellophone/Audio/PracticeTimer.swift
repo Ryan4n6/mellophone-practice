@@ -22,7 +22,17 @@ final class PracticeTimer: ObservableObject {
     private var startedAt: Date?
     private var ticker: Timer?
 
-    init() {
+    /// Where a run is kept, so an app iOS dropped in a pocket comes back to the
+    /// time and not to 00:00 (#113).
+    static let bankedKey = "mello-timer-banked"
+    static let startedKey = "mello-timer-started"
+    /// A run nobody came back to for this long was forgotten, not practiced.
+    static let stale: TimeInterval = 4 * 3600
+    private let defaults: UserDefaults
+
+    init(defaults: UserDefaults = .standard, now: Date = Date()) {
+        self.defaults = defaults
+        restore(now: now)
         // Recompute the moment the app comes back, rather than waiting for the
         // next tick, so the number on screen is never stale by up to a second at
         // exactly the moment someone is looking at it.
@@ -34,6 +44,31 @@ final class PracticeTimer: ObservableObject {
         )
     }
 
+    private func restore(now: Date) {
+        accumulated = max(0, defaults.double(forKey: Self.bankedKey))
+        if let started = defaults.object(forKey: Self.startedKey) as? Date {
+            let age = now.timeIntervalSince(started)
+            if age >= 0, age <= Self.stale {
+                startedAt = started
+                isRunning = true
+                startTicker()
+            } else {
+                Log.store.info("[TIMER] dropped a run left going \(Int(age), privacy: .public)s ago")
+                keep()
+            }
+        }
+        guard accumulated > 0 || isRunning else { return }
+        elapsed = Int(accumulated + (startedAt.map { now.timeIntervalSince($0) } ?? 0))
+        Log.store.info("[TIMER] picked up at \(self.elapsed, privacy: .public)s, \(self.isRunning ? "running" : "paused", privacy: .public)")
+        keep()
+    }
+
+    private func keep() {
+        defaults.set(accumulated, forKey: Self.bankedKey)
+        if let startedAt { defaults.set(startedAt, forKey: Self.startedKey) }
+        else { defaults.removeObject(forKey: Self.startedKey) }
+    }
+
     func toggle() {
         isRunning ? pause() : start()
     }
@@ -42,6 +77,7 @@ final class PracticeTimer: ObservableObject {
         guard !isRunning else { return }
         startedAt = Date()
         isRunning = true
+        keep()
         startTicker()
         Log.store.info("[TIMER] started at \(self.accumulated, privacy: .public)s accumulated")
     }
@@ -54,6 +90,7 @@ final class PracticeTimer: ObservableObject {
         ticker?.invalidate()
         ticker = nil
         elapsed = Int(accumulated)
+        keep()
         Log.store.info("[TIMER] paused at \(self.elapsed, privacy: .public)s")
     }
 
@@ -64,6 +101,7 @@ final class PracticeTimer: ObservableObject {
         startedAt = nil
         isRunning = false
         elapsed = 0
+        keep()
         Log.store.info("[TIMER] reset")
     }
 

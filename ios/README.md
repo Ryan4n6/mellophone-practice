@@ -300,6 +300,19 @@ stays on while a chart is open (#111) and the rating
 box (#101, `ReviewPrompt`). Apple shows that box at most three times a year, never
 says whether it did, and shows nothing at all in a TestFlight build, so "it did not
 come up" on a phone is not a bug report until the store build is out.
+Build 15 adds the polish found by looking at every screen on 2026-12-31:
+
+- **Metronome** (#114): "Tap tempo" (`Audio/TapTempo.swift`, the average of up to
+  six taps; a two second gap or a gap 30 percent off the ones before starts
+  over), steps of one that run while held, and the tempo and meter kept.
+- **Timer and log** (#113): a run is kept (`mello-timer-banked`,
+  `mello-timer-started`), so an app iOS dropped comes back to the time; one left
+  going over four hours is dropped. Clear Log asks. "Last 7 days" over the list.
+- **Drill** (#115): the staff first, answers in even columns, the right one green
+  and a wrong tap red. A range moved on the Trainer replaces a question it no
+  longer holds.
+- **Launch** (#116): `UILaunchScreen` in `Info.plist` names `LaunchBackground`.
+  The generated launch screen was an empty dictionary, which iOS draws white.
 
 **2.5 (build 13) is the store screenshots and a share card** (#101).
 Submitted on 2026-12-23 (submission `66104bf8`), released the same day at 21:30Z.
@@ -2112,14 +2125,13 @@ over is a conscious decision with a reason.
   (the website's port is on homr's 396, the app's on 617), so the same photo
   can read a little differently in each.
 
-- **The drill's text field becomes a tap grid** (#5). Typing "Bb4" on a phone
-  keyboard while holding a mellophone is the wrong input for the situation. Same
-  question, same scoring, same enharmonic acceptance, one hand.
+- **The drill has no text field** (#5). Typing "Bb4" on a phone keyboard while
+  holding a mellophone is the wrong input for the situation. The website has the
+  same grid of answers since #115 and keeps typing where there is a mouse.
 - **The fingering chart is a section of the Trainer tab**, not a permanently
   visible block below every panel. iOS collapses a sixth tab into a "More" list,
   which is worse than a scroll.
 - **The staff maths is corrected**, per issue #8 and the section above.
-- **The drill answers by tap grid**, not a text field. See below.
 - **`mello-scale-speed` persists.** It did here first; the web version wrote
   it and never read it back until #56 fixed it there too.
 - **Charts are on both since #58.** The web version runs a port of this

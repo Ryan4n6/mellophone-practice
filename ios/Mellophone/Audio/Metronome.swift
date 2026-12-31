@@ -20,6 +20,14 @@ import UIKit
 /// - `clockLock` guards the one struct both sides read.
 final class Metronome: ObservableObject {
 
+    // MARK: - What it was set to last time (#114)
+
+    static let tempoKey = "mello-metro-tempo"
+    static let beatsKey = "mello-metro-beats"
+    static let meters = [2, 3, 4, 6]
+    private let defaults: UserDefaults
+    private var tapped = TapTempo()
+
     // MARK: - Published UI state
 
     @Published private(set) var isRunning = false
@@ -36,6 +44,7 @@ final class Metronome: ObservableObject {
             if clamped != tempo { tempo = clamped; return }
             guard clamped != oldValue else { return }
             Log.metro.info("[METRO] tempo -> \(clamped, privacy: .public) BPM")
+            defaults.set(clamped, forKey: Self.tempoKey)
             reanchorIfRunning()
         }
     }
@@ -46,6 +55,7 @@ final class Metronome: ObservableObject {
         didSet {
             guard beatsPerMeasure != oldValue else { return }
             Log.metro.info("[METRO] time signature -> \(self.beatsPerMeasure, privacy: .public) beats")
+            defaults.set(beatsPerMeasure, forKey: Self.beatsKey)
             reanchorIfRunning()
         }
     }
@@ -262,7 +272,13 @@ final class Metronome: ObservableObject {
 
     // MARK: - Init
 
-    init() {
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        // Observers do not run inside init, so this neither logs a change nor
+        // writes the values straight back.
+        if let saved = defaults.object(forKey: Self.tempoKey) as? Int, (40...220).contains(saved) { tempo = saved }
+        if let saved = defaults.object(forKey: Self.beatsKey) as? Int, Self.meters.contains(saved) { beatsPerMeasure = saved }
+
         // Both of these callbacks arrive on whatever queue the system chose, and
         // stop() writes @Published properties, so every one of them has to hop
         // to main first. Publishing from a background thread is a SwiftUI
@@ -426,6 +442,13 @@ final class Metronome: ObservableObject {
 
     /// The four tempo presets from the web version.
     func applyPreset(_ bpm: Int) {
+        tempo = bpm
+    }
+
+    /// One tap of "Tap tempo". The first says nothing, the second sets it.
+    func tapTempo(at now: TimeInterval = ProcessInfo.processInfo.systemUptime) {
+        guard let bpm = tapped.tap(at: now) else { return }
+        Log.metro.info("[METRO] tapped \(bpm, privacy: .public) from \(self.tapped.taps.count, privacy: .public) taps")
         tempo = bpm
     }
 

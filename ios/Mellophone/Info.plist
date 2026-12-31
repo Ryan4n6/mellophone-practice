@@ -26,5 +26,14 @@
 	<array>
 		<string>audio</string>
 	</array>
+	<!-- The app's own background (Theme.bg), so opening it in a dark room is not
+	     a white flash (#116). A color name has no INFOPLIST_KEY_ setting either.
+	     iOS keeps a picture of the launch screen: delete the app to see a
+	     change to this. -->
+	<key>UILaunchScreen</key>
+	<dict>
+		<key>UIColorName</key>
+		<string>LaunchBackground</string>
+	</dict>
 </dict>
 </plist>

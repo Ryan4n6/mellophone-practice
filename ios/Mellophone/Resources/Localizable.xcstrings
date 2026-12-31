@@ -1793,6 +1793,22 @@
         }
       }
     },
+    "Clear every session? This cannot be undone.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Borrar todas las sesiones? No se puede deshacer."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Effacer toutes les séances ? C'est définitif."
+          }
+        }
+      }
+    },
     "Close the chart": {
       "localizations": {
         "es": {
@@ -1971,18 +1987,18 @@
         }
       }
     },
-    "Decrease tempo 5 BPM": {
+    "Decrease tempo 1 BPM": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bajar el tempo 5 BPM"
+            "value": "Bajar el tempo 1 BPM"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Baisser le tempo de 5 BPM"
+            "value": "Baisser le tempo de 1 BPM"
           }
         }
       }
@@ -2755,18 +2771,18 @@
         }
       }
     },
-    "Increase tempo 5 BPM": {
+    "Increase tempo 1 BPM": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Subir el tempo 5 BPM"
+            "value": "Subir el tempo 1 BPM"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Monter le tempo de 5 BPM"
+            "value": "Monter le tempo de 1 BPM"
           }
         }
       }
@@ -4467,6 +4483,22 @@
         }
       }
     },
+    "Tap tempo": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Marcar tempo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Taper le tempo"
+          }
+        }
+      }
+    },
     "Tap to go back to the tempo on the page": {
       "localizations": {
         "es": {
@@ -5583,6 +5615,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "ton tuba"
+          }
+        }
+      }
+    },
+    "Last 7 days: %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Últimos 7 días: %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "7 derniers jours : %@"
           }
         }
       }
