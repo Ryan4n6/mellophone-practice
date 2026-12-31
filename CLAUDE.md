@@ -47,7 +47,8 @@ The web app has no build, no bundler and no package manager. It has one check sc
 - Check every screen fits a phone: `node scripts/check-layout.js` (#81). Each tab and the tuner at 320 and 375, in all three languages, on a treble and a bass horn, in headless Chrome, then as an iPhone for the app's card (#101); fails on a page wider than the phone. One element too wide makes a phone zoom the whole page out. A `<select>` is as wide as its longest option and a flex item will not shrink below its content without `min-width: 0`, so run it after adding a picker, a row of buttons or a translation. Both browser checks share `scripts/lib/chrome.js`.
 - Check the new address: `node scripts/check-edge.js` (#1), then `--live` after a deploy. The page is served at https://honkitup.themassfellers.com by `edge/worker.js` (and still at its first name, https://mellophone.themassfellers.com, which must never redirect either, #86), a Cloudflare Worker that passes every request through to the github.io copy, adds `no-transform` (without it Cloudflare's Bot Fight Mode injects a script that makes the page load something) and counts each request in Workers Analytics Engine (`honk_it_up_hits`: kind, path, country, language, crawler or not, which name; no IP, no user agent). The local run is the Worker's own code against the real GitHub Pages. Deploy it from `edge/` with `env -u CLOUDFLARE_API_TOKEN npx wrangler deploy`; it only changes when `edge/` does.
 - Deploy: push to `main`. GitHub Pages serves the repo root at https://ryan4n6.github.io/mellophone-practice/, and the new address serves the same files through the Worker. **Never set a custom domain on Pages**: github.io would then 301 every old address, and the offline worker on an installed phone turned a 301 into `net::ERR_FAILED` on every open after the first (#1, now step 5 of `check-offline.js`), while the browser keeps each student's log and charts per address. The canonical, Open Graph and sitemap name the new address; `privacy.html` says what is counted.
-- How many people open it: query `honk_it_up_hits` with the Analytics Engine SQL API (`$CLOUDFLARE_API_TOKEN` works), e.g. `SELECT blob1 AS kind, blob3 AS country, count() FROM honk_it_up_hits WHERE blob5 = 'person' AND timestamp > NOW() - INTERVAL '7' DAY GROUP BY kind, country`. `open` is a navigation, `refresh` is the offline worker revalidating a copy already on screen (also an open), `page-other` is previews and scanners. `blob6` is `honkitup` or `mellophone`, which name was used (from #86; earlier rows have none). The iOS side is App Store Connect Analytics.
+- The band room poster: `python3 scripts/make-poster.py` (#101) writes `poster.pdf`, US Letter, served at https://honkitup.themassfellers.com/poster.pdf. One picture: a line of the sample chart, enlarged as vectors, with a phone over it playing the same bars; it uses no screenshots, so a changed screen does not date it. Look at it in gray too (schools print that way) and read its QR code back before printing.
+- How many people open it: query `honk_it_up_hits` with the Analytics Engine SQL API (`$CLOUDFLARE_API_TOKEN` works), e.g. `SELECT blob1 AS kind, blob3 AS country, count() FROM honk_it_up_hits WHERE blob5 = 'person' AND timestamp > NOW() - INTERVAL '7' DAY GROUP BY kind, country`. `open` is a navigation, `refresh` is the offline worker revalidating a copy already on screen (also an open), `page-other` is previews and scanners. `blob6` is `honkitup` or `mellophone`, which name was used (from #86; earlier rows have none). `blob7` is `poster` when the band room poster's QR code was scanned (`?from=poster`, #101), else empty; a new source is a name added to `SOURCES` in `edge/worker.js`. The iOS side is App Store Connect Analytics.
 
 ## Hard constraint: nothing loads over the network
 
@@ -376,17 +377,17 @@ are taken and a sixth becomes a "More" list.
   engine broke every player after it, and only the test that records the real
   engine's output saw that (`PartPlayerTests`). Run that suite after touching
   the player.
-- **Version 2.4 build 12 is live on the App Store** (a photo of the page
-  read on the phone, #100, and made level, #106; the tuba, the bass clef
-  euphonium and bass clef charts, #72, #73; released 2026-12-23 08:58Z),
+- **Version 2.5 build 13 is live on the App Store** (store screenshots with
+  headlines and the "Tell your section" share card, #101; released
+  2026-12-23 21:30Z),
   apps.apple.com/us/app/honk-it-up/id6802899812. Listed in es-MX, es-ES,
   fr-FR and fr-CA too. The text in all five locales says photos and the
-  tuba. Before it: 2.3 build 10
+  tuba. Before it: 2.4 build 12 (a photo of the page
+  read on the phone, #100, and made level, #106; the tuba, the bass clef
+  euphonium and bass clef charts, #72, #73; 2026-12-23), 2.3 build 10
   (D.S. and D.C., #48; Spanish and French, #67; text size, #66; #70;
   2026-10-28), 2.2 build 8 (hand claps, #55, 2026-10-26), 2.1 build 7
-  (#51) and 2.0 build 4 (#7, 2026-10-24). **2.5 build 13 is the
-  store screenshots with headlines and the "Tell your section" share card**
-  (#101), sent to App Review on 2026-12-23. The next build is 14. Each next
+  (#51) and 2.0 build 4 (#7, 2026-10-24). The next build is 14. Each next
   version goes through the same steps. The submit steps and what went wrong on the way are in
   `ios/README.md` under "Submitting to the App Store". The App Store
   screenshots show the sample chart; remake them with `store-shots.sh`,
